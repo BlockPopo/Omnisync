@@ -2726,12 +2726,313 @@ _**Agent (claude-opus-5-5)**_
 <think><details><summary>Thought Process</summary>
 Since App.jsx is already around 330 lines, I think it's better to split this into a separate component file like src/components/MitreWidget.jsx rather than adding more to App.jsx, keeping things from getting too long. I'll also include the tactic IDs like TA0043 for completeness.
 
+I'm designing the widget to show each tactic ID alongside a count of mapped events, computed via a vendor-to-tactic mapping and useMemo. Layout-wise, I'll arrange five blocks horizontally with arrows between them using flexbox, with overflow scrolling on narrow screens, and place the widget above the log table only once logs are loaded, adding spacing between them.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+MITRE 위젯은 `src/components/MitreWidget.jsx`라는 별도 파일로 만들고, `App.jsx`에서는 불러오기만 하겠습니다. 이미 300줄이 넘는 `App.jsx`가 더 길어지지 않게 하려는 것입니다.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\frontend\src\components\MitreWidget.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\frontend\src\App.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\frontend\src\App.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\frontend\src\App.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\frontend; npm run build 2&gt;&amp;1 | Select-Object -Last 1; npm run lint 2&gt;&amp;1 | Select-Object -Last 3; Remove-Item -Recurse -Force dist</summary>
+```bash
+cd c:\Omnisync\frontend; npm run build 2>&1 | Select-Object -Last 1; npm run lint 2>&1 | Select-Object -Last 3; Remove-Item -Recurse -Force dist
+```
+
+```
+✓ built in 702ms
+> frontend@0.0.0 lint
+> oxlint
+
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="mcp-cursor-ide-browser-browser_navigate"><details>
+<summary>Tool use: **mcp-cursor-ide-browser-browser_navigate**</summary>
+
+Parameters:
+
+```json
+{
+  "tools": [
+    {
+      "name": "browser_navigate",
+      "parameters": "{\"url\":\"http://localhost:5173/\",\"viewId\":\"b653df\"}",
+      "serverName": "cursor-ide-browser"
+    }
+  ]
+}
+```
+Additional data:
+
+```json
+{
+  "status": "success"
+}
+```
+Result:
+
+````json
+{
+  "result": "{\"content\":[{\"type\":\"text\",\"text\":\"### Action: snapshot\\n- Total refs: 10\\n- Interactive refs: 3\\n- Browser View ID: b653df\\n\\n### Page state\\n- Page URL: http://localhost:5173/\\n- Page Title: frontend\\n- Page Snapshot:\\n```yaml\\n- role: document\\n  name: frontend\\n  ref: root\\n  children:\\n    - role: button\\n      name: 분석\\n      ref: e0\\n    - role: button\\n      name: 분석\\n      ref: e1\\n      nth: 1\\n    - role: button\\n      name: 분석\\n      ref: e2\\n      nth: 2\\n    - role: heading\\n      name: \\\"OmniSync: Next-Gen SOC Dashboard\\\"\\n      ref: e3\\n      level: 1\\n    - role: heading\\n      name: MITRE ATT\u0026CK Tactics Overview\\n      ref: e4\\n      level: 2\\n    - role: listitem\\n      name: TA0043 Reconnaissance 1 event(s) detected\\n      ref: e5\\n    - role: listitem\\n      name: TA0001 Initial Access 1 event(s) detected\\n      ref: e6\\n    - role: listitem\\n      name: TA0002 Execution 1 event(s) detected\\n      ref: e7\\n    - role: listitem\\n      name: TA0006 Credential Access No activity\\n      ref: e8\\n    - role: listitem\\n      name: TA0011 Command and Control 1 event(s) detected\\n      ref: e9\\n```\"},{\"type\":\"text\",\"text\":\"{\\\"type\\\":\\\"metadata\\\",\\\"viewId\\\":\\\"b653df\\\",\\\"title\\\":\\\"frontend\\\",\\\"url\\\":\\\"http://localhost:5173/\\\",\\\"locked\\\":false}\"}]}"
+}
+````
+User decision: **accepted**
+
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="mcp-cursor-ide-browser-browser_take_screenshot"><details>
+<summary>Tool use: **mcp-cursor-ide-browser-browser_take_screenshot**</summary>
+
+Parameters:
+
+```json
+{
+  "tools": [
+    {
+      "name": "browser_take_screenshot",
+      "parameters": "{\"viewId\":\"b653df\"}",
+      "serverName": "cursor-ide-browser"
+    }
+  ]
+}
+```
+Additional data:
+
+```json
+{
+  "status": "success"
+}
+```
+Result:
+
+```json
+{
+  "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Screenshot captured successfully\\nFilename: page-2026-09-28T16-31-56-157Z.png\\nSaved to: c:\\\\Users\\\\k9237\\\\AppData\\\\Local\\\\Temp\\\\cursor\\\\screenshots\\\\page-2026-09-28T16-31-56-157Z.png\"},{\"type\":\"image\",\"data\":\"iVBORw0KGgoAAAANSUhEUgAABAAAAAOQCAYAAACn3ANOAAKPtUlEQVR4AezBB7Rd5Xng/f/zvnvv026XrrquekcNJKGCEEj0XkwzGBscp9hxMk4cz0wya02SNVmTMivxZ3/258RxQuzYxjYGU43piGZAoiNAFEmod9127jln7/0+I50jXXHRFQiDbaHv/f2kcfBUxfM8z/M8z/M8z/O8Y5rB8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjXoD38aAKqlSJgAie53neh6QOlHcQMMIHo6AKykFiQPD2UQVV+hABETzP8zzP+80K+DhSBRSU/omACMeMoICZeCbR6VMIbIn09RWUlz+EaxcOpaAKyuGJgAjefqqgSh8iIML7co4+RECE/99RBVUOSwREOLYoqILSPxEQ4YiogiqHJQaEX4GCKij9EwEEhA9OFVQ5YiKAgHB0WXw9dfOHgRHQBN30MsXv34HyQSwkum4B0aAcNWXKd/wf4lV4e0nbRKJzLidspEp3raG8/EGS1ZvxPM/zPO83K+DjRBWiOszUpQQnTCRsbcBEFgygDi0XSbdtJH76KdLX3kLjmI+/AGmaTnj1NeSOb8WYBDd9DMRd9Ny9kj7UQd1k7IITCSePxDbmMFZAqNJSkXTDWuIVy0le3QCCt5dMWUC07CyigQEHuM0rKd32IOmWPRyONA4kvOa/kBlIlXZuofLo3VSeeoOji4JTqkRAhI+OghSQETOxc2YRjm7B1mUQa6hKU9LO7SQvPk/8+FNoTxmEjz/NIK1TsfPnEo5vxdZlEGuocina3UGyfjWVRx/Abe0GR//UQW4A5rhTCGePJxhQhwktGMClaLlIuvVt4ieeJH1rHZqkHDEXwIDx2BNOJJw0FNucx1hDlUvRUjfp1repPPwo6fpN4BwfhMw4hcwppxK2BLwXLceke7aQvL6KZMVz6O4OMMJRY/x8MqdPBSPgKqSvGOT7d6B8EGMJ5i8jGteAsE8XyYr/Q7wKby9pHkSw+Cwyg6lyG54mefVZktWb8TzP8zzvNyvg48KEyNSLiC5YQHbMKKS1EZONECMg7KWQprieLjILFhO//CSl224jXbcNnPDxFUJ2KnbyIEzIXiFm0AjsyDEIK1H2UQhGYJecQ2bJPMKxQzBNdUgYIIaD0
+… (output truncated)
+```
+User decision: **accepted**
+
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I'm noticing the horizontal scroll issue at 1000px width is caused by the min-width being too wide on the blocks. I'm reducing the minimum width to around 28 (112px) so five blocks plus arrows fit within the available content width without wrapping issues.
+
+To fix uneven heights, I'm making the list stretch items so each block fills the full height using self-stretch on the block and items-stretch on the container.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+1000px 화면에서 마지막 블록이 잘리고 가로 스크롤이 생기는 문제를 발견했습니다. 블록의 최소 폭을 줄이고 높이를 맞춰 수정하겠습니다.
+
 </details></think>
 
 _**Agent (claude-opus-5-5)**_
 
 <tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
 <summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\frontend\src\components\MitreWidget.jsx</summary>
-Status: **loading**
 
 </details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\frontend\src\components\MitreWidget.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="mcp-cursor-ide-browser-browser_navigate"><details>
+<summary>Tool use: **mcp-cursor-ide-browser-browser_navigate**</summary>
+
+Parameters:
+
+```json
+{
+  "tools": [
+    {
+      "name": "browser_navigate",
+      "parameters": "{\"url\":\"http://localhost:5173/\",\"viewId\":\"b653df\"}",
+      "serverName": "cursor-ide-browser"
+    }
+  ]
+}
+```
+Additional data:
+
+```json
+{
+  "status": "success"
+}
+```
+Result:
+
+````json
+{
+  "result": "{\"content\":[{\"type\":\"text\",\"text\":\"### Action: snapshot\\n- Total refs: 10\\n- Interactive refs: 3\\n- Browser View ID: b653df\\n\\n### Page state\\n- Page URL: http://localhost:5173/\\n- Page Title: frontend\\n- Page Snapshot:\\n```yaml\\n- role: document\\n  name: frontend\\n  ref: root\\n  children:\\n    - role: button\\n      name: 분석\\n      ref: e0\\n    - role: button\\n      name: 분석\\n      ref: e1\\n      nth: 1\\n    - role: button\\n      name: 분석\\n      ref: e2\\n      nth: 2\\n    - role: heading\\n      name: \\\"OmniSync: Next-Gen SOC Dashboard\\\"\\n      ref: e3\\n      level: 1\\n    - role: heading\\n      name: MITRE ATT\u0026CK Tactics Overview\\n      ref: e4\\n      level: 2\\n    - role: listitem\\n      name: TA0043 Reconnaissance 1 event(s) detected\\n      ref: e5\\n    - role: listitem\\n      name: TA0001 Initial Access 1 event(s) detected\\n      ref: e6\\n    - role: listitem\\n      name: TA0002 Execution 1 event(s) detected\\n      ref: e7\\n    - role: listitem\\n      name: TA0006 Credential Access No activity\\n      ref: e8\\n    - role: listitem\\n      name: TA0011 Command and Control 1 event(s) detected\\n      ref: e9\\n```\"},{\"type\":\"text\",\"text\":\"{\\\"type\\\":\\\"metadata\\\",\\\"viewId\\\":\\\"b653df\\\",\\\"title\\\":\\\"frontend\\\",\\\"url\\\":\\\"http://localhost:5173/\\\",\\\"locked\\\":false}\"}]}"
+}
+````
+User decision: **accepted**
+
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="mcp-cursor-ide-browser-browser_take_screenshot"><details>
+<summary>Tool use: **mcp-cursor-ide-browser-browser_take_screenshot**</summary>
+
+Parameters:
+
+```json
+{
+  "tools": [
+    {
+      "name": "browser_take_screenshot",
+      "parameters": "{\"viewId\":\"b653df\"}",
+      "serverName": "cursor-ide-browser"
+    }
+  ]
+}
+```
+Additional data:
+
+```json
+{
+  "status": "success"
+}
+```
+Result:
+
+```json
+{
+  "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Screenshot captured successfully\\nFilename: page-2026-09-28T16-32-07-080Z.png\\nSaved to: c:\\\\Users\\\\k9237\\\\AppData\\\\Local\\\\Temp\\\\cursor\\\\screenshots\\\\page-2026-09-28T16-32-07-080Z.png\"},{\"type\":\"image\",\"data\":\"iVBORw0KGgoAAAANSUhEUgAABAAAAAOQCAYAAACn3ANOAAKhl0lEQVR4AezBB7Rd5Xng/f/zvnvv026XrrquekcNJKGCEEj0XkwzGBscp9hxMk4cz0wya02SNVmTMivxZ3/258RxQuzYxjYGU43piGZAoiNAFEmod9127jln7/0+I50jXXHRFQiDbaHv/f2kcfBUxfM8z/M8z/M8z/O8Y5rB8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjnsHzPM/zPM/zPM/zvGOewfM8z/M8z/M8z/O8Y57B8zzP8zzP8zzP87xjXoD38aAKqlSJgAie53neh6QOlHcQMMIHo6AKykFiQPD2UQVV+hABETzP8zzP+80K+DhSBRSU/omACMeMoICZeCbR6VMIbIn09RWUlz+EaxcOpaAKyuGJgAjefqqgSh8iIML7co4+RECE/99RBVUOSwREOLYoqILSPxEQ4YiogiqHJQaEX4GCKij9EwEEhA9OFVQ5YiKAgHB0WXw9dfOHgRHQBN30MsXv34HyQSwkum4B0aAcNWXKd/wf4lV4e0nbRKJzLidspEp3raG8/EGS1ZvxPM/zPO83K+DjRBWiOszUpQQnTCRsbcBEFgygDi0XSbdtJH76KdLX3kLjmI+/AGmaTnj1NeSOb8WYBDd9DMRd9Ny9kj7UQd1k7IITCSePxDbmMFZAqNJSkXTDWuIVy0le3QCCt5dMWUC07CyigQEHuM0rKd32IOmWPRyONA4kvOa/kBlIlXZuofLo3VSeeoOji4JTqkRAhI+OghSQETOxc2YRjm7B1mUQa6hKU9LO7SQvPk/8+FNoTxmEjz/NIK1TsfPnEo5vxdZlEGuocina3UGyfjWVRx/Abe0GR//UQW4A5rhTCGePJxhQhwktGMClaLlIuvVt4ieeJH1rHZqkHDEXwIDx2BNOJJw0FNucx1hDlUvRUjfp1repPPwo6fpN4BwfhMw4hcwppxK2BLwXLceke7aQvL6KZMVz6O4OMMJRY/x8MqdPBSPgKqSvGOT7d6B8EGMJ5i8jGteAsE8XyYr/Q7wKby9pHkSw+Cwyg6lyG54mefVZktWb8TzP8zzvNyvg48KEyNSLiC5YQHbMKKS1EZONECMg7KWQprieLjILFhO//CSl224jXbcNnPDxFUJ2KnbyIEzIXiFm0AjsyDEIK1H2UQhGYJecQ2bJPMKxQzBNdUgYIIaD0
+… (output truncated)
+```
+User decision: **accepted**
+
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I notice the block widths are uneven since the first item lacks an arrow while others include one taking up flex space. I could fix this by restructuring so arrows sit outside the li elements instead, but it's a minor issue I can leave alone for now.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\frontend; npm run build 2&gt;&amp;1 | Select-Object -Last 1; npm run lint 2&gt;&amp;1 | Select-Object -Last 3; Remove-Item -Recurse -Force dist</summary>
+```bash
+cd c:\Omnisync\frontend; npm run build 2>&1 | Select-Object -Last 1; npm run lint 2>&1 | Select-Object -Last 3; Remove-Item -Recurse -Force dist
+```
+
+```
+✓ built in 695ms
+> frontend@0.0.0 lint
+> oxlint
+
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+로그 테이블 위에 'MITRE ATT&CK Tactics Overview' 위젯을 추가했습니다. 수집된 로그의 벤더에 따라 활성 단계가 정해지고, 현재 데이터에서는 5개 중 4개 단계가 활성으로 표시됩니다. 빌드와 lint도 통과했습니다.
+
+![MITRE ATT&CK 위젯](c:\Users\k9237\AppData\Local\Temp\cursor\screenshots\page-2026-09-28T16-32-07-080Z.png)
+
+**화면 구성**
+- `bg-slate-800/50`, `border-slate-700` 배경에 모서리를 둥글린 가로 패널입니다. 오른쪽 위에 "4 / 5 tactics active"처럼 활성 단계 수를 요약해 보여 줍니다.
+- 5개 단계 블록 사이에 얇은 화살표(SVG)를 넣어 킬체인 흐름을 표현했습니다.
+- 활성 단계는 `border-rose-500`, `text-rose-400`, `bg-rose-500/10`에 옅은 그림자를 더했습니다. 비활성 단계는 `border-slate-700`, `text-slate-500` 회색으로 둡니다.
+
+**매핑 로직**
+- 벤더와 전술의 대응은 `TACTIC_IDS_BY_VENDOR` 한 곳에 모아 두었습니다. 벤더나 규칙이 늘어나면 이 객체만 고치면 됩니다.
+  - MS-Exchange: Reconnaissance, Initial Access
+  - Apache: Execution
+  - FortiGate: Command and Control
+- 현재 데이터에는 이 세 벤더가 모두 있어서, Credential Access만 비활성입니다.
+
+**요청에 없던 추가 사항**
+- 각 블록에 공식 전술 ID(TA0043, TA0001 등)와 "1 event(s) detected"처럼 관련 이벤트 수를 함께 표시했습니다. 분석가가 단계마다 이벤트가 몇 건인지 바로 볼 수 있습니다.
+- 위젯은 `App.jsx` 안이 아니라 새 파일 `frontend/src/components/MitreWidget.jsx`로 분리했습니다. `App.jsx`가 이미 길어서, 불러오는 한 줄과 렌더링 부분만 추가했습니다.
+
+**화면에 맞춰 조정한 점과 남은 문제**
+- 약 1000px 폭에서 마지막 블록이 잘려 가로 스크롤이 생겼습니다. 블록 최소 폭을 줄이고 블록 높이를 서로 맞춰서 한 화면에 모두 들어오게 했습니다.
+- 첫 번째 블록은 앞에 화살표가 없는 만큼 다른 블록보다 조금 넓게 그려집니다. 크게 거슬리지는 않지만, 폭을 똑같이 맞추고 싶으시면 말씀해 주세요.
+
+---
+
+_**User**_
+
+MITRE 위젯 컴포넌트 분리와 구현이 훌륭해. 이제 발표 슬라이드 4의 '타임라인 리플레이 (Attack Replay)' 기능을 추가할 거야. 아래 요구사항에 맞춰 컴포넌트를 분리해서 구현해 줘.
+
+새 컴포넌트 생성: frontend/src/components/TimelineReplay.jsx를 생성해 줘.
+
+UI 레이아웃: LogTable 하단에 가로로 긴 컨트롤 패널 형태(bg-slate-800/80, border-slate-700, 모서리 라운드)를 만들어 줘.
+
+좌측에는 직관적인 '재생(Play) / 일시정지(Pause)' 토글 버튼을 배치해 (text-cyan-400 포인트 컬러 사용).
+
+중앙에는 전체 로그의 시간 범위를 나타내는 진행 슬라이더(<input type="range"> 활용)를 넓게 배치해.
+
+우측이나 슬라이더 상단 툴팁 형태로 현재 재생 중인 타임스탬프를 명확하게 렌더링해 줘.
+
+데이터 연동 및 필터링 (App.jsx 수정):
+
+App.jsx에서 TimelineReplay 컴포넌트를 마운트하고, 현재 리플레이 시간 상태(currentReplayTime)를 관리해.
+
+재생 버튼을 누르면 시간이 일정 속도로 흐르도록 useEffect와 setInterval을 사용하고, 슬라이더를 수동으로 움직이면 해당 시간으로 즉시 건너뛰게 해.
+
+가장 중요: 전체 데이터를 그대로 렌더링하지 말고, 현재 재생 시간(currentReplayTime) 이전에 발생한 로그들만 필터링하여 LogTable과 MitreWidget에 전달(Props)해. 시간이 흐름에 따라 화면에 로그가 하나씩 추가로 나타나야 해.
+
+하드코딩을 피하기 위해, 받아온 logs 데이터의 타임스탬프 배열을 파싱하여 리플레이 시작 시간(최솟값)과 끝 시간(최댓값)을 자동으로 계산하도록 로직을 작성해 줘.

@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import MitreWidget from './components/MitreWidget.jsx'
+import TimelineReplay from './components/TimelineReplay.jsx'
+import { getReplayTimeRange, isLoggedBefore } from './utils/replayTime.js'
 
 const LOGS_API_URL = 'http://127.0.0.1:8000/api/logs'
 
@@ -16,6 +18,9 @@ const HASH_UNAVAILABLE = 'unavailable'
 const HASH_PREVIEW_HEAD = 10
 const HASH_PREVIEW_TAIL = 13
 const COPY_FEEDBACK_MS = 1500
+
+const REPLAY_TICK_MS = 100
+const REPLAY_FULL_DURATION_MS = 15000
 const COPY_STATUS_LABELS = { idle: '복사', copied: '복사됨', failed: '복사 실패' }
 
 function extractSuspiciousPayload(log) {
@@ -226,6 +231,13 @@ function LogTable({ logs, onAnalyze }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-700">
+          {logs.length === 0 && (
+            <tr>
+              <td colSpan={TABLE_COLUMNS.length} className="px-4 py-8 text-center text-slate-500">
+                현재 리플레이 시점 이전에 발생한 이벤트가 없습니다.
+              </td>
+            </tr>
+          )}
           {logs.map((log) => (
             <tr key={log.Event_ID} className="transition-colors hover:bg-slate-800/50">
               <td className="whitespace-nowrap px-4 py-3 font-mono text-cyan-300">{log.Event_ID}</td>
@@ -268,6 +280,43 @@ function App() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
   const [selectedPayload, setSelectedPayload] = useState(null)
+  const [currentReplayTime, setCurrentReplayTime] = useState(null)
+  const [isReplaying, setIsReplaying] = useState(false)
+
+  const replayTimeRange = useMemo(() => getReplayTimeRange(logs), [logs])
+  const effectiveReplayTime = currentReplayTime ?? replayTimeRange?.end ?? Number.POSITIVE_INFINITY
+  const replayedLogs = useMemo(
+    () => logs.filter((log) => isLoggedBefore(log, effectiveReplayTime)),
+    [logs, effectiveReplayTime],
+  )
+
+  const isReplayFinished = !replayTimeRange || effectiveReplayTime >= replayTimeRange.end
+  const isPlaybackActive = isReplaying && !isReplayFinished
+
+  useEffect(() => {
+    if (!isPlaybackActive) return
+    const { start, end } = replayTimeRange
+    const stepMs = Math.max((end - start) / (REPLAY_FULL_DURATION_MS / REPLAY_TICK_MS), 1)
+    const timer = setInterval(() => {
+      setCurrentReplayTime((previousTime) => Math.min((previousTime ?? start) + stepMs, end))
+    }, REPLAY_TICK_MS)
+    return () => clearInterval(timer)
+  }, [isPlaybackActive, replayTimeRange])
+
+  const toggleReplay = () => {
+    if (!replayTimeRange) return
+    if (isPlaybackActive) {
+      setIsReplaying(false)
+      return
+    }
+    if (isReplayFinished) setCurrentReplayTime(replayTimeRange.start)
+    setIsReplaying(true)
+  }
+
+  const seekReplay = (replayTime) => {
+    if (!isPlaybackActive) setIsReplaying(false)
+    setCurrentReplayTime(replayTime)
+  }
 
   const openPayloadModal = (log) => setSelectedPayload(extractSuspiciousPayload(log))
   const closePayloadModal = useCallback(() => setSelectedPayload(null), [])
@@ -305,8 +354,19 @@ function App() {
     if (logs.length === 0) return <StatusMessage>수집된 이벤트가 없습니다.</StatusMessage>
     return (
       <>
-        <MitreWidget logs={logs} />
-        <LogTable logs={logs} onAnalyze={openPayloadModal} />
+        <MitreWidget logs={replayedLogs} />
+        <LogTable logs={replayedLogs} onAnalyze={openPayloadModal} />
+        {replayTimeRange && (
+          <TimelineReplay
+            timeRange={replayTimeRange}
+            currentTime={effectiveReplayTime}
+            isPlaying={isPlaybackActive}
+            onTogglePlay={toggleReplay}
+            onSeek={seekReplay}
+            replayedCount={replayedLogs.length}
+            totalCount={logs.length}
+          />
+        )}
       </>
     )
   }
