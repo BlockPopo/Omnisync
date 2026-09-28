@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.local
+
+backend/venv/
+__pycache__/
+*.py[cod]
+backend/logs/omnisync.log
+
+.env
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

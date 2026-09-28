@@ -1,3 +1,13 @@
+"""OmniSync backend API.
+
+Run the API server (from backend/ with the venv activated):
+    uvicorn main:app --reload
+
+Endpoints:
+    GET http://127.0.0.1:8000/api/logs  -> normalized CEF events
+    GET http://127.0.0.1:8000/docs      -> Swagger UI
+"""
+
 import json
 import logging
 import re
@@ -6,9 +16,13 @@ from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 RAW_LOG_PATH = LOG_DIR / "dummy_raw.log"
 NOT_AVAILABLE = "N/A"
+FRONTEND_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 logger = logging.getLogger("omnisync")
 
@@ -151,13 +165,28 @@ def configure_logging() -> None:
     )
 
 
-def main() -> None:
-    configure_logging()
-    parser = LogParser(RAW_LOG_PATH)
-    events = parser.parse_file()
-    logger.info("Normalized %d event(s) from %s", len(events), RAW_LOG_PATH.name)
+configure_logging()
+
+app = FastAPI(title="OmniSync API", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=FRONTEND_ORIGINS,
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/logs")
+def get_normalized_logs() -> list[dict]:
+    events = LogParser(RAW_LOG_PATH).parse_file()
+    logger.info("Served %d normalized event(s) from %s", len(events), RAW_LOG_PATH.name)
+    return events
+
+
+def print_normalized_logs() -> None:
+    events = LogParser(RAW_LOG_PATH).parse_file()
     print(json.dumps(events, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    main()
+    print_normalized_logs()

@@ -487,4 +487,456 @@ date=2026-09-08 time=09:20:00 devname="FortiGate" srcip=45.33.22.11 action=block
 
 추출된 데이터는 Event_ID (임의 생성), Timestamp, Source_IP, Action, Details 등 공통 필드를 가진 딕셔너리(CEF 포맷 규격)로 맵핑해. (IP가 없는 로그는 'N/A' 등으로 처리)
 
-예외 처리 및 출력: 정의되지 않은 패턴의 로그가 들어오더라도 시스템이 멈추지 않도록 강력한 try-except 문을 적용해 줘. 마지막으로 파싱된 결과를 JSON 형태로 예쁘게 터미널에 출력(print)하는 실행 코드를 하단에 작성해 줘.
+예외 처리 및 출력: 정의되지 않은 패턴의 로그가 들어오더라도 시스템이 멈추지 않도록 강력한 try-except 문을 적용해 줘. 마지막으로 파싱된 결과를 JSON 형태로 예쁘게 터미널에 출력(print)하는 실행 코드를 하단에 작성해 줘. @powershell (15-17) 
+
+---
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I'm figuring out how to normalize timestamps across log formats into ISO 8601 — Apache logs include a timezone offset while FortiGate and Exchange don't, so I need to decide whether to keep those naive or assume a default offset for consistency.
+
+For fields, I'll standardize each parsed event into Event_ID, Timestamp, Vendor, Source_IP, Action, and Details, mapping vendor-specific statuses into a common action vocabulary like "blocked," "allowed," or "http_<code>" so the SOC dashboard reads consistently. Unparseable lines will be skipped with a warning logged rather than turned into placeholder records, and I'll wrap per-line parsing in try/except along with handling file-not-found and encoding issues before writing the actual code.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+Ce qu'il faut d'abord : nettoyer les fichiers et créer le log brut.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync; Remove-Item frontend\src\App.css; New-Item -ItemType File backend\logs\.gitkeep | Out-Null; Get-ChildItem -Force -Name backend\logs, frontend\src</summary>
+```bash
+cd c:\Omnisync; Remove-Item frontend\src\App.css; New-Item -ItemType File backend\logs\.gitkeep | Out-Null; Get-ChildItem -Force -Name backend\logs, frontend\src
+```
+
+```
+.gitkeep
+dummy_raw.log
+assets
+App.jsx
+index.css
+main.jsx
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\logs\dummy_raw.log</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+정리 완료. 이제 `main.py`에 `LogParser`를 구현합니다.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\main.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I should consider adding a .gitignore for the backend to handle log files, though the dummy raw log file should probably stay tracked. I also want to test with a normal case plus a garbage line and a malformed temp file to check robustness.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+정상 실행과, 알 수 없는 로그·깨진 날짜가 섞인 경우를 함께 테스트합니다.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\backend; .\venv\Scripts\python.exe main.py; &#34;---- 방어 테스트 ----&#34;; $t = &#34;$env:TEMP\omni_bad.log&#34;; Set-Content $t &#34;garbage line !!!`n[99/Xyz/2026:99:99:99 +0900] `&#34;GET / HTTP/1.1`&#34; 200`ndate=2026-09-08 time=09:20:00 devname=`&#34;FortiGate`&#34; srcip=1.2.3.4 action=allowed&#34; -Encoding utf8; .\venv\Scripts\python.exe -c &#34;import main,logging; logging.basicConfig(); from pathlib import Path; print(main.LogParser(Path(r&#39;$t&#39;)).parse_file()); print(main.LogParser(Path(&#39;nope.log&#39;)).parse_file())&#34;; Remove-Item $t</summary>
+```bash
+cd c:\Omnisync\backend; .\venv\Scripts\python.exe main.py; "---- 방어 테스트 ----"; $t = "$env:TEMP\omni_bad.log"; Set-Content $t "garbage line !!!`n[99/Xyz/2026:99:99:99 +0900] `"GET / HTTP/1.1`" 200`ndate=2026-09-08 time=09:20:00 devname=`"FortiGate`" srcip=1.2.3.4 action=allowed" -Encoding utf8; .\venv\Scripts\python.exe -c "import main,logging; logging.basicConfig(); from pathlib import Path; print(main.LogParser(Path(r'$t')).parse_file()); print(main.LogParser(Path('nope.log')).parse_file())"; Remove-Item $t
+```
+
+```
+2026-09-29 01:08:15,173 [INFO] omnisync: Normalized 3 event(s) from dummy_raw.log
+[
+  {
+    "Event_ID": "EVT-58BA013F0D60",
+    "Timestamp": "2026-09-08T09:20:00",
+    "Vendor": "FortiGate",
+    "Source_IP": "45.33.22.11",
+    "Action": "blocked",
+    "Details": {
+      "device_name": "FortiGate"
+    }
+  },
+  {
+    "Event_ID": "EVT-CCD3290ED9B2",
+    "Timestamp": "2026-09-08T09:21:15",
+    "Vendor": "MS-Exchange",
+    "Source_IP": "N/A",
+    "Action": "dropped",
+    "Details": {
+      "subject": "Urgent",
+      "sender": "malware@attacker.com"
+    }
+  },
+  {
+    "Event_ID": "EVT-42626B868C60",
+    "Timestamp": "2026-09-08T09:22:30+09:00",
+    "Vendor": "Apache",
+    "Source_IP": "N/A",
+    "Action": "blocked",
+    "Details": {
+      "method": "GET",
+      "uri": "/search.php?q=<script>cookie</script>",
+      "protocol": "HTTP/1.1",
+      "status_code": 403
+    }
+  }
+]
+---- 방어 테스트 ----
+WARNING:omnisync:Line 1: unknown log format -> '\ufeffgarbage line !!!'
+WARNING:omnisync:Line 2: malformed field (time data '99/Xyz/2026:99:99:99 +0900' does not match format '%d/%b/%Y:%H:%M:%S %z') -> '[99/Xyz/2026:99:99:99 +0900] "GET / HTTP/1.1" 200'
+ERROR:omnisync:Cannot read log file nope.log: [Errno 2] No such file or directory: 'nope.log'
+[{'Event_ID': 'EVT-66EA995F4F74', 'Timestamp': '2026-09-08T09:20:00', 'Vendor': 'FortiGate', 'Source_IP': '1.2.3.4', 'Action': 'allowed', 'Details': {'device_name': 'FortiGate'}}]
+[]
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+Using utf-8-sig encoding should handle stripping the BOM from Windows files - a simple, targeted fix.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+Windows에서 만든 파일의 BOM(`\ufeff`)이 첫 줄에 섞여 들어오는 것을 발견해, 파일을 `utf-8-sig`로 읽도록 고칩니다.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\main.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\backend; .\venv\Scripts\python.exe main.py | Select-Object -First 3</summary>
+```bash
+cd c:\Omnisync\backend; .\venv\Scripts\python.exe main.py | Select-Object -First 3
+```
+
+```
+2026-09-29 01:08:23,327 [INFO] omnisync: Normalized 3 event(s) from dummy_raw.log
+[
+  {
+    "Event_ID": "EVT-C9DF3D66120D",
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+That exit -1 is just from Select-Object truncating the pipe output, nothing to worry about. I can move on to summarizing.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+정규화 파이프라인이 동작합니다. `python main.py`를 실행하면 `dummy_raw.log`의 로그 3줄이 모두 공통 CEF 형식 JSON으로 변환되어 출력됩니다.
+
+**파일 정리**
+- `frontend/src/App.css`를 삭제했습니다.
+- `backend/logs/.gitkeep`과 요청하신 원시 로그 3줄이 담긴 `backend/logs/dummy_raw.log`를 만들었습니다.
+
+**`backend/main.py`의 `LogParser` 구조**
+- FortiGate, Exchange, Apache마다 정규표현식과 변환 함수를 하나씩 짝지어 두었습니다. 한 줄씩 읽으면서 맞는 패턴을 차례로 찾습니다. 나중에 벤더를 추가할 때는 `vendor_parsers` 목록에 패턴과 변환 함수를 한 쌍 더 넣으면 됩니다.
+- 모든 로그는 `build_cef_event()`를 거쳐 같은 필드를 갖게 됩니다.
+  - `Event_ID`: `EVT-` 뒤에 무작위 12자리를 붙인 값
+  - `Timestamp`: ISO 8601 형식
+  - `Vendor`, `Source_IP`, `Action`, `Details`
+- IP가 없는 로그는 `Source_IP`가 `"N/A"`로 들어갑니다.
+- `Action`은 벤더마다 표현이 달라서 소문자로 통일했습니다. Apache는 응답 코드를 기준으로 403·401이면 `blocked`, 2xx·3xx면 `allowed`로 바꿉니다.
+
+**결과 중 확인할 점**
+- **Exchange와 Apache의 `Source_IP`:** 둘 다 `N/A`로 나옵니다. 원시 로그에 IP가 없기 때문입니다. Apache 패턴은 줄 앞에 클라이언트 IP가 있으면 추출하도록 만들어 두었습니다.
+- **시간대:** Apache 로그에만 `+09:00`이 붙고, FortiGate와 Exchange 로그는 원본에 시간대 정보가 없어서 시간대 없이 출력됩니다.
+
+**예외 처리 테스트**
+문제가 있는 입력을 넣어 봤고, 세 경우 모두 서버가 멈추지 않았습니다.
+- 알 수 없는 형식의 줄은 경고를 남기고 건너뜁니다.
+- 날짜가 깨진 줄(`99/Xyz/2026` 같은 값)은 경고를 남기고 건너뛰며, 뒤따르는 정상 줄은 그대로 처리합니다.
+- 로그 파일이 없으면 에러를 남기고 빈 목록을 돌려줍니다.
+- 이 밖에 예상하지 못한 예외는 줄 단위로 잡아서 기록하고 다음 줄로 넘어갑니다.
+
+테스트 중에 Windows 메모장 등에서 저장한 UTF-8 파일은 첫 줄 앞에 보이지 않는 문자(BOM)가 붙어 파싱이 틀어지는 문제를 발견했습니다. 그래서 로그 파일을 이 문자를 자동으로 떼어 내는 `utf-8-sig` 방식으로 읽도록 고쳤습니다.
+
+**참고:** 실행할 때마다 `backend/logs/omnisync.log`에 실행 기록이 쌓입니다. `backend/venv/`와 함께 `.gitignore`에 추가하는 것을 권합니다.
+
+---
+
+_**User**_
+
+백엔드 로그 파싱 로직이 완벽하게 동작해. 이제 이 데이터를 프론트엔드로 전달하기 위해 FastAPI를 도입하여 API 서버를 구축할 거야. 아래 순서대로 작업해 줘.
+
+Git 설정: 제안한 대로 프로젝트 루트 경로(OmniSync/)에 .gitignore 파일을 만들고, node_modules/, dist/, backend/venv/, backend/__pycache__/, backend/logs/omnisync.log 등을 추가해 줘.
+
+패키지 설치: 백엔드 터미널(가상환경 활성화 상태)에서 pip install fastapi uvicorn 명령어를 실행해 줘.
+
+API 엔드포인트 구현: backend/main.py를 수정해서 기존 LogParser 로직은 그대로 유지하되, 전체 코드를 FastAPI 애플리케이션으로 래핑(Wrapping)해 줘.
+
+fastapi의 CORSMiddleware를 추가해서 프론트엔드(http://localhost:5173)에서의 접근을 허용해 줘.
+
+GET /api/logs 엔드포인트를 생성하고, 이 경로로 요청이 오면 dummy_raw.log를 파싱한 CEF JSON 결과 리스트를 반환하도록 만들어 줘.
+
+터미널에서 FastAPI 서버를 실행하는 명령어(uvicorn main:app --reload)를 주석이나 텍스트로 안내해 줘.
+
+---
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\.gitignore</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\backend; .\venv\Scripts\python.exe -m pip install fastapi uvicorn 2&gt;&amp;1 | Select-Object -Last 3; .\venv\Scripts\python.exe -m pip freeze | Out-File -Encoding utf8 requirements.txt; Get-Content requirements.txt</summary>
+```bash
+cd c:\Omnisync\backend; .\venv\Scripts\python.exe -m pip install fastapi uvicorn 2>&1 | Select-Object -Last 3; .\venv\Scripts\python.exe -m pip freeze | Out-File -Encoding utf8 requirements.txt; Get-Content requirements.txt
+```
+
+```
+.\venv\Scripts\python.exe : 
+At C:\Users\k9237\AppData\Local\Temp\ps-script-16f05a18-6a55-48b7-b9d9-eeb640af2568.ps1:91 char:25
++ ... nc\backend; .\venv\Scripts\python.exe -m pip install fastapi uvicorn  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[notice] A new release of pip is available: 23.0.1 -> 26.2.1
+[notice] To update, run: C:\Omnisync\backend\venv\Scripts\python.exe -m pip install --upgrade pip
+annotated-doc==0.0.5
+annotated-types==0.8.0
+anyio==4.15.1
+click==8.5.0
+exceptiongroup==1.3.1
+fastapi==0.141.1
+h11==0.16.0
+idna==3.20
+pydantic==2.13.5
+pydantic_core==2.46.5
+starlette==1.7.0
+typing-inspection==0.4.4
+typing_extensions==4.16.0
+uvicorn==0.54.0
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+That stderr message was just a notice, not an actual failure — install succeeded. I'm wondering if the requirements.txt has a BOM issue from PowerShell's Out-File encoding, but pip should auto-decode that fine; I'll just rewrite the file cleanly without BOM to be safe. Now I'm moving on to updating main.py to add the FastAPI app while keeping the logging configuration intact.
+
+For the /api/logs endpoint I'll keep the file I/O synchronous since it runs in the threadpool anyway. I'm deciding to replace the old CLI's main() print statement with uvicorn.run when the script executes directly, and document the run command in a module-level docstring since the user specifically wants the original LogParser logic preserved but wrapped entirely in FastAPI.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+pip 경고는 업그레이드 안내일 뿐이고 설치는 성공했습니다. `requirements.txt`는 PowerShell이 BOM을 붙이므로 BOM 없이 다시 씁니다.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\requirements.txt</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\backend\main.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+Now wrapping `main.py` with FastAPI (parser logic untouched).
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\main.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\main.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+Let me start the server and verify the endpoint and CORS headers.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\backend; .\venv\Scripts\uvicorn.exe main:app --port 8000</summary>
+```bash
+cd c:\Omnisync\backend; .\venv\Scripts\uvicorn.exe main:app --port 8000
+```
+
+```
+]633;CINFO:     Started server process [18720]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:7688 - "GET / HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:7689 - "GET /json/version HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:7688 - "GET / HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:7689 - "GET /json/version HTTP/1.1" 404 Not Found
+2026-09-29 01:13:49,557 [INFO] omnisync: Served 3 normalized event(s) from dummy_raw.log
+INFO:     127.0.0.1:7695 - "GET /api/logs HTTP/1.1" 200 OK
+]633;D;4294967295
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: Start-Sleep 3; $r = Invoke-WebRequest http://127.0.0.1:8000/api/logs -Headers @{Origin=&#34;http://localhost:5173&#34;} -UseBasicParsing; $r.StatusCode; $r.Headers[&#34;Access-Control-Allow-Origin&#34;]; ($r.Content | ConvertFrom-Json) | Select-Object Vendor, Source_IP, Action | Format-Table</summary>
+```bash
+Start-Sleep 3; $r = Invoke-WebRequest http://127.0.0.1:8000/api/logs -Headers @{Origin="http://localhost:5173"} -UseBasicParsing; $r.StatusCode; $r.Headers["Access-Control-Allow-Origin"]; ($r.Content | ConvertFrom-Json) | Select-Object Vendor, Source_IP, Action | Format-Table
+```
+
+```
+200
+http://localhost:5173
+
+Vendor      Source_IP   Action 
+------      ---------   ------ 
+FortiGate   45.33.22.11 blocked
+MS-Exchange N/A         dropped
+Apache      N/A         blocked
+
+
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: Stop-Process -Id 20888 -Force; cd c:\Omnisync; git status --short</summary>
+```bash
+Stop-Process -Id 20888 -Force; cd c:\Omnisync; git status --short
+```
+
+```
+ M .specstory/history/2026-09-28_15-51-04Z-omnisync-project-setup.md
+ M backend/__pycache__/main.cpython-310.pyc
+ M backend/logs/omnisync.log
+ M backend/main.py
+?? .gitignore
+?? backend/requirements.txt
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+Since pycache and omnisync.log were already committed, .gitignore alone won't untrack them — I'll need to run git rm --cached to remove them from the index while leaving the files on disk, which matches the user's intent.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+`backend/__pycache__`와 `omnisync.log`가 이미 커밋되어 있어 `.gitignore`만으로는 해제되지 않네요. 파일은 그대로 두고 Git 인덱스에서만 제외하겠습니다.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync; git rm -r --cached -q backend/__pycache__ backend/logs/omnisync.log; git status --short</summary>
+```bash
+cd c:\Omnisync; git rm -r --cached -q backend/__pycache__ backend/logs/omnisync.log; git status --short
+```
+
+```
+ M .specstory/history/2026-09-28_15-51-04Z-omnisync-project-setup.md
+D  backend/__pycache__/main.cpython-310.pyc
+D  backend/logs/omnisync.log
+ M backend/main.py
+?? .gitignore
+?? backend/requirements.txt
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+FastAPI 서버가 동작합니다. 서버를 실제로 띄워 `http://localhost:5173` 출처로 `GET /api/logs`를 요청했더니 200 응답과 CEF 이벤트 3건이 돌아왔고, 이 출처를 허용하는 CORS 헤더(`Access-Control-Allow-Origin`)도 붙어 있었습니다. 확인 후 서버는 종료했습니다.
+
+**서버 실행 방법** (이 안내는 `main.py` 맨 위 docstring에도 넣어 두었습니다)
+```powershell
+cd backend
+.\venv\Scripts\Activate.ps1
+uvicorn main:app --reload
+```
+- 로그 API: http://127.0.0.1:8000/api/logs
+- 자동 생성 API 문서(Swagger UI): http://127.0.0.1:8000/docs
+
+**`backend/main.py` 변경 내용**
+- `LogParser`와 정규표현식 로직은 그대로 두고, 위에 FastAPI 앱만 얹었습니다.
+- CORS는 `http://localhost:5173`와 `http://127.0.0.1:5173`에서 오는 `GET` 요청만 허용합니다.
+- `GET /api/logs`는 요청이 올 때마다 `dummy_raw.log`를 새로 파싱해서 결과 목록을 돌려줍니다. 로그 파일이 바뀌면 다음 요청부터 바로 반영됩니다.
+- 기존처럼 `python main.py`로 직접 실행하면 서버 없이 파싱 결과 JSON을 터미널에 출력합니다.
+
+**패키지 설치**
+- 가상환경 안에 `fastapi`와 `uvicorn`을 설치했습니다. 설치 중 나온 메시지는 pip 업그레이드 안내일 뿐 오류가 아닙니다.
+- 설치된 버전을 `backend/requirements.txt`에 고정해 두었습니다. 다른 환경에서는 `pip install -r requirements.txt`로 같은 버전을 설치할 수 있습니다.
+
+**`.gitignore`와 Git 추적 정리**
+- 루트에 `.gitignore`를 만들었습니다. 요청하신 항목 외에 `*.pyc`, `.env`, OS가 만드는 파일(`.DS_Store`, `Thumbs.db`) 등도 넣었습니다.
+- `backend/__pycache__/`와 `backend/logs/omnisync.log`는 이미 커밋되어 있어서, `.gitignore`에 넣어도 계속 추적되는 상태였습니다. 그래서 `git rm --cached`로 Git 추적만 해제했고, 실제 파일은 디스크에 그대로 있습니다.
+- 다음 커밋에 이 두 항목이 "삭제"로 표시되는 것은 정상입니다.
+
+---
+
+_**User**_
+
+<timestamp>Tuesday, Sep 29, 2026, 1:14 AM (UTC+9)</timestamp>
+<system_notification>
+The following task has finished. If you were already aware, ignore this notification and do not restate prior responses.
+
+<task>
+kind: shell
+status: error
+task_id: 742068
+title: cd c:\Omnisync\backend; .\venv\Scripts\uvicorn.exe main:app --port 8000
+tool_call_id: toolu_012DsyVkVNyFKimnHFYKqiS5
+detail: exit_code=4294967295
+output_path: C:\Users\k9237\.cursor\projects\c-Omnisync\terminals\742068.txt
+</task>
+</system_notification>
+<user_query>Briefly inform the user about the task result and perform any follow-up actions (if needed).</user_query>
