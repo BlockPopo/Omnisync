@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import MitreWidget from './components/MitreWidget.jsx'
 
 const LOGS_API_URL = 'http://127.0.0.1:8000/api/logs'
 
@@ -302,7 +303,12 @@ function App() {
       )
     }
     if (logs.length === 0) return <StatusMessage>수집된 이벤트가 없습니다.</StatusMessage>
-    return <LogTable logs={logs} onAnalyze={openPayloadModal} />
+    return (
+      <>
+        <MitreWidget logs={logs} />
+        <LogTable logs={logs} onAnalyze={openPayloadModal} />
+      </>
+    )
   }
 
   return (
@@ -310,7 +316,7 @@ function App() {
       <header className="border-b border-slate-800 px-8 py-5">
         <h1 className="text-2xl font-bold text-cyan-400">OmniSync: Next-Gen SOC Dashboard</h1>
       </header>
-      <main className="flex flex-1 flex-col p-8">{renderContent()}</main>
+      <main className="flex flex-1 flex-col gap-6 p-8">{renderContent()}</main>
       {selectedPayload && (
         <PayloadModal
           key={selectedPayload.eventId}

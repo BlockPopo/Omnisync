@@ -2677,4 +2677,61 @@ _**Agent (claude-opus-5-5)**_
 ```bash
 netstat -ano | Select-String ":5173 " | Select-String LISTEN
 ```
+
+```
+
+  TCP    [::1]:5173             [::]:0                 LISTENING       39500
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+이 오류 알림은 잘못 실행돼서 제가 직접 종료한 첫 번째 Vite 서버에서 나온 것입니다. PowerShell에서 `--`가 빠지는 바람에 `5173`이 포트가 아니라 프로젝트 경로로 전달돼 404가 나던 서버였습니다.
+
+올바르게 다시 띄운 개발 서버는 지금 5173 포트에서 정상적으로 대기 중이라, 따로 조치할 것은 없습니다.
+
+---
+
+_**User**_
+
+'의심 페이로드 추출 모달'이 완벽하게 동작해. 이제 슬라이드 4에 기획된 **'MITRE ATT&CK 맵핑 위젯'**을 추가할 거야. App.jsx를 아래 요구사항에 맞게 수정해 줘.
+
+위젯 레이아웃: LogTable 상단 영역에 'MITRE ATT&CK Tactics Overview'라는 제목을 가진 가로형 패널(bg-slate-800/50, border-slate-700, 라운드 처리)을 추가해.
+
+전술(Tactic) 단계 정의: 'Reconnaissance', 'Initial Access', 'Execution', 'Credential Access', 'Command and Control' 5개의 주요 공격 단계를 가로로 나란히 배치해 줘. 블록들 사이에는 얇은 화살표(예: -> 또는 SVG)를 넣어 킬체인(Kill Chain) 흐름을 표현해 줘.
+
+위협 맵핑 로직:
+
+현재 수집된 logs 데이터의 Vendor 필드를 기반으로 활성화할 단계를 동적으로 결정해.
+
+MS-Exchange 로그가 존재하면 'Reconnaissance'와 'Initial Access' 블록 활성화.
+
+Apache 로그가 존재하면 'Execution' 블록 활성화.
+
+FortiGate 로그가 존재하면 'Command and Control' 블록 활성화.
+
+디자인 상태 (Active vs Inactive):
+
+활성화된 단계는 붉은색 테두리와 텍스트(border-rose-500, text-rose-400, 은은한 bg-rose-500/10)로 눈에 띄게 하이라이트해.
+
+활성화되지 않은 블록은 기본 회색조(border-slate-700, text-slate-500)로 유지해.
+
+코드가 너무 길어지지 않도록 MitreWidget이라는 별도 컴포넌트로 분리해서 작성해 줘.
+
+---
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+Since App.jsx is already around 330 lines, I think it's better to split this into a separate component file like src/components/MitreWidget.jsx rather than adding more to App.jsx, keeping things from getting too long. I'll also include the tactic IDs like TA0043 for completeness.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\frontend\src\components\MitreWidget.jsx</summary>
+Status: **loading**
+
 </details></tool-use>
