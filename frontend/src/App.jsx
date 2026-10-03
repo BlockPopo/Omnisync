@@ -9,7 +9,6 @@ import TimelineReplay from './components/TimelineReplay.jsx'
 import ToastStack from './components/ToastStack.jsx'
 import TrafficChartSkeleton from './components/TrafficChartSkeleton.jsx'
 import { reconcileLogs } from './utils/logReconciliation.js'
-import { extractSuspiciousPayload } from './utils/payload.js'
 import { formatReplayTime, getReplayTimeRange, isLoggedBefore } from './utils/replayTime.js'
 import {
   collectMaliciousSourceIps,
@@ -61,7 +60,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
   const [lastSyncedAt, setLastSyncedAt] = useState(null)
-  const [selectedPayload, setSelectedPayload] = useState(null)
+  const [selectedLog, setSelectedLog] = useState(null)
   const [currentReplayTime, setCurrentReplayTime] = useState(null)
   const [isReplaying, setIsReplaying] = useState(false)
   const [criticalAlerts, setCriticalAlerts] = useState([])
@@ -126,8 +125,8 @@ function App() {
     setCurrentReplayTime(null)
   }, [])
 
-  const openPayloadModal = useCallback((log) => setSelectedPayload(extractSuspiciousPayload(log)), [])
-  const closePayloadModal = useCallback(() => setSelectedPayload(null), [])
+  const openPayloadModal = useCallback((log) => setSelectedLog(log), [])
+  const closePayloadModal = useCallback(() => setSelectedLog(null), [])
   const dismissToast = useCallback((toastId) => {
     setToasts((currentToasts) => currentToasts.filter((toast) => toast.id !== toastId))
   }, [])
@@ -279,13 +278,7 @@ function App() {
         <SyncStatus lastSyncedAt={lastSyncedAt} error={error} />
       </header>
       <main className="flex flex-1 flex-col p-8">{renderContent()}</main>
-      {selectedPayload && (
-        <PayloadModal
-          key={selectedPayload.eventId}
-          payload={selectedPayload}
-          onClose={closePayloadModal}
-        />
-      )}
+      {selectedLog && <PayloadModal key={selectedLog.Event_ID} log={selectedLog} onClose={closePayloadModal} />}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   )

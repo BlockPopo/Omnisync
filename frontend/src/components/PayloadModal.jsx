@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { extractSuspiciousPayload } from '../utils/payload.js'
 
 const HASH_UNAVAILABLE = 'unavailable'
 const HASH_PREVIEW_HEAD = 10
@@ -117,7 +118,20 @@ function HashBadge({ hash }) {
   )
 }
 
-function PayloadModal({ payload, onClose }) {
+function SectionHeading({ id, title, caption }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <h3 id={id} className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+        {title}
+      </h3>
+      {caption && <span className="text-[11px] text-slate-500">{caption}</span>}
+    </div>
+  )
+}
+
+function PayloadModal({ log, onClose }) {
+  const payload = useMemo(() => extractSuspiciousPayload(log), [log])
+  const rawLogJson = useMemo(() => JSON.stringify(log, null, 2), [log])
   const [hash, setHash] = useState(null)
   const dialogRef = useRef(null)
   const closeButtonRef = useRef(null)
@@ -163,13 +177,13 @@ function PayloadModal({ payload, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="payload-modal-title"
-        className="w-full max-w-2xl animate-modal-in rounded-xl border border-rose-500/50 bg-slate-900 shadow-2xl shadow-rose-950/40"
+        className="flex max-h-[90vh] w-full max-w-4xl animate-modal-in flex-col rounded-xl border border-rose-500/50 bg-slate-900 shadow-2xl shadow-rose-950/40"
       >
-        <header className="flex items-center justify-between border-b border-slate-700 px-6 py-4">
+        <header className="flex shrink-0 items-center justify-between border-b border-slate-700 px-6 py-4">
           <div className="flex items-center gap-2">
             <WarningIcon />
             <h2 id="payload-modal-title" className="text-lg font-bold text-rose-400">
-              의심 페이로드
+              위협 분석 (Threat Analysis)
             </h2>
           </div>
           <button
@@ -183,15 +197,38 @@ function PayloadModal({ payload, onClose }) {
           </button>
         </header>
 
-        <div className="space-y-4 px-6 py-5">
-          <p className="text-xs text-slate-500">
-            <span className="font-mono text-cyan-300">{payload.eventId}</span> · {payload.vendor} ·{' '}
-            <span className="font-mono">{payload.field}</span>
-          </p>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-rose-500/40 bg-rose-950/40 p-4 font-mono text-sm text-rose-200">
-            {payload.value}
-          </pre>
-          <HashBadge hash={hash} />
+        <div className="space-y-6 overflow-y-auto px-6 py-5">
+          <section aria-labelledby="suspicious-payload-title" className="space-y-3">
+            <SectionHeading
+              id="suspicious-payload-title"
+              title="Suspicious Payload (의심 페이로드)"
+              caption={
+                <>
+                  <span className="font-mono text-cyan-300">{payload.eventId}</span> · {payload.vendor} ·{' '}
+                  <span className="font-mono">{payload.field}</span>
+                </>
+              }
+            />
+            <pre
+              tabIndex={0}
+              aria-labelledby="suspicious-payload-title"
+              className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-rose-500/40 bg-rose-950/40 p-4 font-mono text-sm text-rose-200"
+            >
+              {payload.value}
+            </pre>
+            <HashBadge hash={hash} />
+          </section>
+
+          <section aria-labelledby="raw-log-title" className="space-y-3">
+            <SectionHeading id="raw-log-title" title="Raw Log Data (전체 원본 로그)" caption="Normalized CEF · JSON" />
+            <pre
+              tabIndex={0}
+              aria-labelledby="raw-log-title"
+              className="max-h-64 overflow-auto rounded-lg border border-slate-700 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-emerald-400 shadow-inner shadow-black/60"
+            >
+              <code>{rawLogJson}</code>
+            </pre>
+          </section>
         </div>
       </div>
     </div>
