@@ -7,8 +7,9 @@ Run the live log generator in another terminal:
     python log_generator.py
 
 Endpoints:
-    GET http://127.0.0.1:8000/api/logs  -> normalized CEF events (most recent lines only)
-    GET http://127.0.0.1:8000/docs      -> Swagger UI
+    GET  http://127.0.0.1:8000/api/logs                -> {"logs": [...], "metrics": {...}}
+    POST http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: mark an alert IP as resolved
+    GET  http://127.0.0.1:8000/docs                    -> Swagger UI
 """
 
 import hashlib
@@ -16,12 +17,15 @@ import json
 import logging
 import os
 import re
+import threading
+from collections import Counter
 from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, IPvAnyAddress
 
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 RAW_LOG_PATH = LOG_DIR / "dummy_raw.log"
@@ -29,6 +33,8 @@ RECENT_LINE_LIMIT = 300
 TAIL_READ_CHUNK_BYTES = 64 * 1024
 NOT_AVAILABLE = "N/A"
 FRONTEND_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+BLOCKED_ACTIONS = frozenset({"blocked", "dropped"})
+ALERT_BURST_THRESHOLD = 5
 
 logger = logging.getLogger("omnisync")
 
@@ -192,6 +198,46 @@ class LogParser:
         return events
 
 
+class ResolvedIpRegistry:
+    """In-memory store of IPs already handled by a SOAR response (reset on server restart)."""
+
+    def __init__(self) -> None:
+        self._ips: set[str] = set()
+        self._lock = threading.Lock()
+
+    def add(self, ip: str) -> None:
+        with self._lock:
+            self._ips.add(ip)
+
+    def snapshot(self) -> frozenset[str]:
+        with self._lock:
+            return frozenset(self._ips)
+
+
+resolved_ips = ResolvedIpRegistry()
+
+
+def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str]) -> dict:
+    blocked_events = [event for event in events if event.get("Action") in BLOCKED_ACTIONS]
+    blocked_count_by_ip = Counter(
+        event["Source_IP"] for event in blocked_events if event.get("Source_IP", NOT_AVAILABLE) != NOT_AVAILABLE
+    )
+    active_alerts = sum(
+        1
+        for ip, count in blocked_count_by_ip.items()
+        if count >= ALERT_BURST_THRESHOLD and ip not in excluded_alert_ips
+    )
+    return {
+        "total_events": len(events),
+        "blocked_threats": len(blocked_events),
+        "active_alerts": active_alerts,
+    }
+
+
+class BlockIpRequest(BaseModel):
+    ip: IPvAnyAddress
+
+
 def configure_logging() -> None:
     LOG_DIR.mkdir(exist_ok=True)
     logging.basicConfig(
@@ -210,16 +256,24 @@ app = FastAPI(title="OmniSync API", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
 
 @app.get("/api/logs")
-def get_normalized_logs() -> list[dict]:
+def get_normalized_logs() -> dict:
     events = LogParser(RAW_LOG_PATH).parse_recent()
     logger.debug("Served %d normalized event(s) from %s", len(events), RAW_LOG_PATH.name)
-    return events
+    return {"logs": events, "metrics": compute_metrics(events, resolved_ips.snapshot())}
+
+
+@app.post("/api/response/block-ip")
+def block_ip(request: BlockIpRequest) -> dict:
+    ip = str(request.ip)
+    resolved_ips.add(ip)
+    logger.info("SOAR response: FortiGate block policy updated for %s", ip)
+    return {"ip": ip, "status": "resolved", "policy": "FortiGate"}
 
 
 def print_normalized_logs() -> None:

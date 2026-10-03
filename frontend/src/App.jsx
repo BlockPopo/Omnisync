@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CriticalAlertsPanel from './components/CriticalAlertsPanel.jsx'
+import MetricsCards from './components/MetricsCards.jsx'
 import MitreWidget from './components/MitreWidget.jsx'
 import TimelineReplay from './components/TimelineReplay.jsx'
 import ToastStack from './components/ToastStack.jsx'
@@ -7,6 +8,7 @@ import { formatReplayTime, getReplayTimeRange, isLoggedBefore } from './utils/re
 import { detectBurstSources, mergeCriticalAlerts } from './utils/threatDetection.js'
 
 const LOGS_API_URL = 'http://127.0.0.1:8000/api/logs'
+const BLOCK_IP_API_URL = 'http://127.0.0.1:8000/api/response/block-ip'
 const POLL_INTERVAL_MS = 2000
 const MAX_VISIBLE_TOASTS = 4
 
@@ -310,7 +312,9 @@ function App() {
   const [isReplaying, setIsReplaying] = useState(false)
   const [criticalAlerts, setCriticalAlerts] = useState([])
   const [toasts, setToasts] = useState([])
+  const [metrics, setMetrics] = useState(null)
   const alertedIpsRef = useRef(new Set())
+  const resolvedIpsRef = useRef(new Set())
 
   const replayTimeRange = useMemo(() => getReplayTimeRange(logs), [logs])
   const isLive = currentReplayTime === null
@@ -361,20 +365,50 @@ function App() {
     setToasts((currentToasts) => currentToasts.filter((toast) => toast.id !== toastId))
   }, [])
 
-  const registerCriticalAlerts = useCallback((latestLogs) => {
-    const bursts = detectBurstSources(latestLogs)
-    if (bursts.length === 0) return
-
-    const detectedAt = Date.now()
-    const newlyDetected = bursts.filter((burst) => !alertedIpsRef.current.has(burst.ip))
-    newlyDetected.forEach((burst) => alertedIpsRef.current.add(burst.ip))
-
-    setCriticalAlerts((existingAlerts) => mergeCriticalAlerts(existingAlerts, bursts))
-    if (newlyDetected.length > 0) {
-      const newToasts = newlyDetected.map((burst) => ({ id: `${burst.ip}-${detectedAt}`, ip: burst.ip, count: burst.count }))
-      setToasts((currentToasts) => [...currentToasts, ...newToasts].slice(-MAX_VISIBLE_TOASTS))
-    }
+  const pushToasts = useCallback((newToasts) => {
+    setToasts((currentToasts) => [...currentToasts, ...newToasts].slice(-MAX_VISIBLE_TOASTS))
   }, [])
+
+  const registerCriticalAlerts = useCallback(
+    (latestLogs) => {
+      const bursts = detectBurstSources(latestLogs).filter((burst) => !resolvedIpsRef.current.has(burst.ip))
+      if (bursts.length === 0) return
+
+      const detectedAt = Date.now()
+      const newlyDetected = bursts.filter((burst) => !alertedIpsRef.current.has(burst.ip))
+      newlyDetected.forEach((burst) => alertedIpsRef.current.add(burst.ip))
+
+      setCriticalAlerts((existingAlerts) => mergeCriticalAlerts(existingAlerts, bursts))
+      if (newlyDetected.length > 0) {
+        pushToasts(
+          newlyDetected.map((burst) => ({
+            id: `burst-${burst.ip}-${detectedAt}`,
+            variant: 'burst',
+            ip: burst.ip,
+            count: burst.count,
+          })),
+        )
+      }
+    },
+    [pushToasts],
+  )
+
+  const blockMaliciousIp = async (ip) => {
+    resolvedIpsRef.current.add(ip)
+    setCriticalAlerts((existingAlerts) => existingAlerts.filter((alert) => alert.ip !== ip))
+
+    try {
+      const response = await fetch(BLOCK_IP_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ip }),
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      pushToasts([{ id: `block-${ip}-${Date.now()}`, variant: 'blockApplied', ip }])
+    } catch (blockError) {
+      pushToasts([{ id: `block-failed-${ip}-${Date.now()}`, variant: 'blockFailed', ip, reason: blockError.message }])
+    }
+  }
 
   useEffect(() => {
     let inFlightController = null
@@ -386,8 +420,10 @@ function App() {
       try {
         const response = await fetch(LOGS_API_URL, { signal: controller.signal })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        const latestLogs = await response.json()
+        const payload = await response.json()
+        const latestLogs = payload.logs ?? []
         setLogs(latestLogs)
+        setMetrics(payload.metrics ?? null)
         setError(null)
         setLastSyncedAt(Date.now())
         registerCriticalAlerts(latestLogs)
@@ -419,26 +455,29 @@ function App() {
     }
     if (logs.length === 0) return <StatusMessage>수집된 이벤트가 없습니다.</StatusMessage>
     return (
-      <div className="grid flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <aside className="xl:sticky xl:top-8 xl:col-start-2 xl:row-start-1">
-          <CriticalAlertsPanel alerts={criticalAlerts} />
-        </aside>
-        <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-1">
-          <MitreWidget logs={replayedLogs} />
-          <LogTable logs={replayedLogs} onAnalyze={openPayloadModal} />
-          {replayTimeRange && (
-            <TimelineReplay
-              timeRange={replayTimeRange}
-              currentTime={effectiveReplayTime}
-              isPlaying={isPlaybackActive}
-              isLive={isLive}
-              onTogglePlay={toggleReplay}
-              onSeek={seekReplay}
-              onGoLive={goLive}
-              replayedCount={replayedLogs.length}
-              totalCount={logs.length}
-            />
-          )}
+      <div className="flex flex-1 flex-col gap-6">
+        <MetricsCards metrics={metrics} />
+        <div className="grid flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <aside className="xl:sticky xl:top-8 xl:col-start-2 xl:row-start-1">
+            <CriticalAlertsPanel alerts={criticalAlerts} onBlockIp={blockMaliciousIp} />
+          </aside>
+          <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-1">
+            <MitreWidget logs={replayedLogs} />
+            <LogTable logs={replayedLogs} onAnalyze={openPayloadModal} />
+            {replayTimeRange && (
+              <TimelineReplay
+                timeRange={replayTimeRange}
+                currentTime={effectiveReplayTime}
+                isPlaying={isPlaybackActive}
+                isLive={isLive}
+                onTogglePlay={toggleReplay}
+                onSeek={seekReplay}
+                onGoLive={goLive}
+                replayedCount={replayedLogs.length}
+                totalCount={logs.length}
+              />
+            )}
+          </div>
         </div>
       </div>
     )

@@ -3,7 +3,62 @@ import { useEffect } from 'react'
 // Must match the `toast-timer` animation duration in tailwind.config.js.
 const TOAST_DURATION_MS = 3000
 
+function IpLabel({ ip, tone }) {
+  return <span className={`font-mono font-semibold ${tone}`}>{ip}</span>
+}
+
+const TOAST_VARIANTS = {
+  burst: {
+    border: 'border-l-rose-500',
+    icon: 'text-rose-400',
+    timer: 'bg-rose-500/60',
+    iconPath: (
+      <>
+        <path strokeLinejoin="round" d="M12 3L2 21h20L12 3z" />
+        <path strokeLinecap="round" d="M12 10v5M12 18h.01" />
+      </>
+    ),
+    renderMessage: (toast) => (
+      <>
+        경고: <IpLabel ip={toast.ip} tone="text-rose-300" />에서 비정상적인 접근 시도 폭증
+      </>
+    ),
+    renderDetail: (toast) => `차단 ${toast.count}건 탐지 · Critical Alerts에 등록됨`,
+  },
+  blockApplied: {
+    border: 'border-l-emerald-500',
+    icon: 'text-emerald-400',
+    timer: 'bg-emerald-500/60',
+    iconPath: <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3zm-3 9l2 2 4-4" />,
+    renderMessage: (toast) => (
+      <>
+        <IpLabel ip={toast.ip} tone="text-emerald-300" /> FortiGate 차단 정책이 자동 업데이트되었습니다.
+      </>
+    ),
+    renderDetail: () => 'SOAR Playbook 실행 완료 · Resolved',
+  },
+  blockFailed: {
+    border: 'border-l-amber-500',
+    icon: 'text-amber-400',
+    timer: 'bg-amber-500/60',
+    iconPath: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path strokeLinecap="round" d="M12 7v6M12 16.5h.01" />
+      </>
+    ),
+    renderMessage: (toast) => (
+      <>
+        <IpLabel ip={toast.ip} tone="text-amber-300" /> 차단 정책을 서버에 동기화하지 못했습니다.
+      </>
+    ),
+    renderDetail: (toast) => toast.reason ?? '네트워크 상태를 확인하세요',
+  },
+}
+
 function Toast({ toast, onDismiss }) {
+  const variant = TOAST_VARIANTS[toast.variant] ?? TOAST_VARIANTS.burst
+
   useEffect(() => {
     const timer = setTimeout(() => onDismiss(toast.id), TOAST_DURATION_MS)
     return () => clearTimeout(timer)
@@ -12,18 +67,15 @@ function Toast({ toast, onDismiss }) {
   return (
     <div
       role="status"
-      className="pointer-events-auto relative w-80 animate-toast-in overflow-hidden rounded-md border border-l-[3px] border-slate-700 border-l-rose-500 bg-slate-900/95 shadow-xl shadow-black/40 backdrop-blur"
+      className={`pointer-events-auto relative w-80 animate-toast-in overflow-hidden rounded-md border border-l-[3px] border-slate-700 bg-slate-900/95 shadow-xl shadow-black/40 backdrop-blur ${variant.border}`}
     >
       <div className="flex items-start gap-3 px-4 py-3">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mt-0.5 h-4 w-4 shrink-0 text-rose-400">
-          <path strokeLinejoin="round" d="M12 3L2 21h20L12 3z" />
-          <path strokeLinecap="round" d="M12 10v5M12 18h.01" />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`mt-0.5 h-4 w-4 shrink-0 ${variant.icon}`}>
+          {variant.iconPath}
         </svg>
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-slate-200">
-            경고: <span className="font-mono font-semibold text-rose-300">{toast.ip}</span>에서 비정상적인 접근 시도 폭증
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500">차단 {toast.count}건 탐지 · Critical Alerts에 등록됨</p>
+          <p className="text-sm text-slate-200">{variant.renderMessage(toast)}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{variant.renderDetail(toast)}</p>
         </div>
         <button
           type="button"
@@ -36,7 +88,7 @@ function Toast({ toast, onDismiss }) {
           </svg>
         </button>
       </div>
-      <span className="absolute inset-x-0 bottom-0 h-0.5 origin-left animate-toast-timer bg-rose-500/60" />
+      <span className={`absolute inset-x-0 bottom-0 h-0.5 origin-left animate-toast-timer ${variant.timer}`} />
     </div>
   )
 }

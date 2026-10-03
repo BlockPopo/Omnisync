@@ -1,7 +1,7 @@
 import { formatReplayTime } from '../utils/replayTime.js'
 import { BURST_THRESHOLD } from '../utils/threatDetection.js'
 
-function AlertItem({ alert }) {
+function AlertItem({ alert, onBlockIp }) {
   return (
     <li className="rounded-md border border-rose-500/30 bg-rose-500/5 px-3 py-2.5">
       <div className="flex items-center justify-between gap-2">
@@ -17,11 +17,22 @@ function AlertItem({ alert }) {
         <dt>last seen</dt>
         <dd className="text-right">{formatReplayTime(alert.lastSeenAt)}</dd>
       </dl>
+      <button
+        type="button"
+        onClick={() => onBlockIp(alert.ip)}
+        className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-md bg-rose-600/90 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5">
+          <circle cx="12" cy="12" r="9" />
+          <path strokeLinecap="round" d="M5.6 5.6l12.8 12.8" />
+        </svg>
+        방화벽 차단 (Block IP)
+      </button>
     </li>
   )
 }
 
-function CriticalAlertsPanel({ alerts }) {
+function CriticalAlertsPanel({ alerts, onBlockIp }) {
   const hasAlerts = alerts.length > 0
 
   return (
@@ -39,7 +50,7 @@ function CriticalAlertsPanel({ alerts }) {
       {hasAlerts ? (
         <ul className="grid flex-1 content-start gap-2 overflow-y-auto p-3 sm:grid-cols-2 xl:grid-cols-1">
           {alerts.map((alert) => (
-            <AlertItem key={alert.ip} alert={alert} />
+            <AlertItem key={alert.ip} alert={alert} onBlockIp={onBlockIp} />
           ))}
         </ul>
       ) : (
