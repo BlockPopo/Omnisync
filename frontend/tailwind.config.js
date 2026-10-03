@@ -12,10 +12,20 @@ export default {
           from: { transform: 'scaleX(1)' },
           to: { transform: 'scaleX(0)' },
         },
+        'fade-in': {
+          from: { opacity: '0' },
+          to: { opacity: '1' },
+        },
+        'modal-in': {
+          from: { opacity: '0', transform: 'translateY(0.5rem) scale(0.98)' },
+          to: { opacity: '1', transform: 'translateY(0) scale(1)' },
+        },
       },
       animation: {
         'toast-in': 'toast-in 200ms ease-out',
         'toast-timer': 'toast-timer 3s linear forwards',
+        'fade-in': 'fade-in 150ms ease-out',
+        'modal-in': 'modal-in 200ms ease-out',
       },
     },
   },

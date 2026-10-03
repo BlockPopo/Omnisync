@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { memo, useEffect } from 'react'
 
 // Must match the `toast-timer` animation duration in tailwind.config.js.
 const TOAST_DURATION_MS = 3000
@@ -81,7 +81,7 @@ function Toast({ toast, onDismiss }) {
           type="button"
           onClick={() => onDismiss(toast.id)}
           aria-label="알림 닫기"
-          className="text-slate-500 transition-colors hover:text-slate-300"
+          className="rounded text-slate-500 transition-colors duration-200 hover:text-slate-300"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
             <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
@@ -103,4 +103,4 @@ function ToastStack({ toasts, onDismiss }) {
   )
 }
 
-export default ToastStack
+export default memo(ToastStack)

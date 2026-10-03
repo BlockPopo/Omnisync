@@ -18,9 +18,10 @@ import logging
 import os
 import re
 import threading
-from collections import Counter
-from collections.abc import Callable, Iterator
+from collections import Counter, OrderedDict
+from collections.abc import Callable, Hashable, Iterator
 from datetime import datetime, timedelta
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -31,6 +32,11 @@ LOG_DIR = Path(__file__).resolve().parent / "logs"
 RAW_LOG_PATH = LOG_DIR / "dummy_raw.log"
 RECENT_LINE_LIMIT = 300
 TAIL_READ_CHUNK_BYTES = 64 * 1024
+MAX_TAIL_READ_BYTES = 8 * 1024 * 1024
+MAX_LINE_BYTES = 16 * 1024
+WARNED_LINE_MEMORY = 2048
+APP_LOG_MAX_BYTES = 5 * 1024 * 1024
+APP_LOG_BACKUP_COUNT = 3
 NOT_AVAILABLE = "N/A"
 FRONTEND_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 BLOCKED_ACTIONS = frozenset({"blocked", "dropped"})
@@ -89,20 +95,62 @@ def http_status_to_action(status_code: int) -> str:
     return f"http_{status_code}"
 
 
-def read_recent_lines(log_path: Path, max_lines: int) -> list[tuple[int, str]]:
-    """Return up to `max_lines` complete lines from the end of the file as (byte_offset, text).
+class BoundedKeySet:
+    """Thread-safe set that remembers only the most recent `capacity` keys."""
 
-    A trailing line without a newline is skipped because a writer may still be appending to it.
+    def __init__(self, capacity: int) -> None:
+        self._capacity = capacity
+        self._keys: OrderedDict[Hashable, None] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def add(self, key: Hashable) -> bool:
+        """Return True if the key was not seen before."""
+        with self._lock:
+            if key in self._keys:
+                self._keys.move_to_end(key)
+                return False
+            self._keys[key] = None
+            if len(self._keys) > self._capacity:
+                self._keys.popitem(last=False)
+            return True
+
+
+warned_lines = BoundedKeySet(WARNED_LINE_MEMORY)
+
+
+def warn_once(byte_offset: int, line: str, message: str, *args: object) -> None:
+    """Log a per-line warning only once; the same tail is re-parsed on every poll."""
+    if warned_lines.add((byte_offset, hash(line))):
+        logger.warning(message, *args)
+
+
+def read_recent_lines(log_path: Path, max_lines: int) -> list[tuple[int, bytes]]:
+    """Return up to `max_lines` complete lines from the end of the file as (byte_offset, raw_bytes).
+
+    - Reads backwards in chunks and never more than MAX_TAIL_READ_BYTES, so a huge file or a
+      newline-free blob cannot exhaust memory.
+    - A trailing line without a newline is skipped because a writer may still be appending to it.
+    - If the file shrinks while being read (truncated/rotated), an empty result is returned and the
+      next poll reads the new contents.
     """
     with log_path.open("rb") as log_file:
         file_size = log_file.seek(0, os.SEEK_END)
-        buffer = b""
+        read_floor = max(0, file_size - MAX_TAIL_READ_BYTES)
+        chunks: list[bytes] = []
+        newline_count = 0
         read_start = file_size
-        while read_start > 0 and buffer.count(b"\n") <= max_lines:
-            read_start = max(0, read_start - TAIL_READ_CHUNK_BYTES)
-            log_file.seek(read_start)
-            buffer = log_file.read(file_size - read_start)
+        while read_start > read_floor and newline_count <= max_lines:
+            chunk_start = max(read_floor, read_start - TAIL_READ_CHUNK_BYTES)
+            log_file.seek(chunk_start)
+            chunk = log_file.read(read_start - chunk_start)
+            if len(chunk) != read_start - chunk_start:
+                logger.info("Log file %s changed size during read; skipping this poll", log_path.name)
+                return []
+            chunks.append(chunk)
+            newline_count += chunk.count(b"\n")
+            read_start = chunk_start
 
+    buffer = b"".join(reversed(chunks))
     if not buffer.endswith(b"\n"):
         buffer = buffer[: buffer.rfind(b"\n") + 1]
 
@@ -115,8 +163,7 @@ def read_recent_lines(log_path: Path, max_lines: int) -> list[tuple[int, str]]:
 
     is_first_line_partial = read_start > 0
     start_index = 1 if is_first_line_partial else 0
-    recent = list(zip(offsets, raw_lines))[start_index:][-max_lines:]
-    return [(offset, raw_line.decode("utf-8", errors="replace")) for offset, raw_line in recent]
+    return list(zip(offsets, raw_lines))[start_index:][-max_lines:]
 
 
 class LogParser:
@@ -174,19 +221,30 @@ class LogParser:
                 continue
             try:
                 return {"Event_ID": generate_event_id(byte_offset, line), **parse_match(match)}
-            except (ValueError, KeyError, TypeError) as error:
-                logger.warning("Offset %d: malformed field (%s) -> %r", byte_offset, error, line)
+            except (ValueError, KeyError, TypeError, OverflowError, OSError) as error:
+                # OSError/OverflowError: Windows rejects pre-1970 or out-of-range dates in astimezone().
+                warn_once(byte_offset, line, "Offset %d: malformed field (%s) -> %r", byte_offset, error, line)
                 return None
-        logger.warning("Offset %d: unknown log format -> %r", byte_offset, line)
+        warn_once(byte_offset, line, "Offset %d: unknown log format -> %r", byte_offset, line)
         return None
 
     def _read_lines(self, max_lines: int) -> Iterator[tuple[int, str]]:
         try:
-            for byte_offset, raw_line in read_recent_lines(self.log_path, max_lines):
-                if stripped := raw_line.strip().lstrip("\ufeff"):
-                    yield byte_offset, stripped
+            recent_lines = read_recent_lines(self.log_path, max_lines)
+        except FileNotFoundError:
+            logger.debug("Log file %s does not exist yet", self.log_path)
+            return
         except OSError as error:
             logger.error("Cannot read log file %s: %s", self.log_path, error)
+            return
+
+        for byte_offset, raw_line in recent_lines:
+            if len(raw_line) > MAX_LINE_BYTES:
+                warn_once(byte_offset, "", "Offset %d: line exceeds %d bytes, skipped", byte_offset, MAX_LINE_BYTES)
+                continue
+            line = raw_line.decode("utf-8", errors="replace").strip().lstrip("\ufeff")
+            if line:
+                yield byte_offset, line
 
     def parse_recent(self, max_lines: int = RECENT_LINE_LIMIT) -> list[dict]:
         events = []
@@ -195,7 +253,8 @@ class LogParser:
                 if event := self.parse_line(line, byte_offset):
                     events.append(event)
             except Exception:
-                logger.exception("Offset %d: unexpected parser failure -> %r", byte_offset, line)
+                if warned_lines.add((byte_offset, hash(line))):
+                    logger.exception("Offset %d: unexpected parser failure -> %r", byte_offset, line)
         return events
 
 
@@ -221,7 +280,9 @@ resolved_ips = ResolvedIpRegistry()
 def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str]) -> dict:
     blocked_events = [event for event in events if event.get("Action") in BLOCKED_ACTIONS]
     blocked_count_by_ip = Counter(
-        event["Source_IP"] for event in blocked_events if event.get("Source_IP", NOT_AVAILABLE) != NOT_AVAILABLE
+        source_ip
+        for event in blocked_events
+        if (source_ip := event.get("Source_IP", NOT_AVAILABLE)) != NOT_AVAILABLE
     )
     active_alerts = sum(
         1
@@ -246,10 +307,10 @@ def compute_traffic_trend(events: list[dict], window_seconds: int = TRAFFIC_TREN
     for event in events:
         try:
             event_second = datetime.fromisoformat(event["Timestamp"]).replace(microsecond=0)
-        except (KeyError, TypeError, ValueError):
+            if event_second.tzinfo is None:
+                event_second = event_second.astimezone()
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
             continue
-        if event_second.tzinfo is None:
-            event_second = event_second.astimezone()
         if not window_start <= event_second <= window_end:
             continue
         totals[event_second] += 1
@@ -274,7 +335,12 @@ def configure_logging() -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         handlers=[
             logging.StreamHandler(),
-            logging.FileHandler(LOG_DIR / "omnisync.log", encoding="utf-8"),
+            RotatingFileHandler(
+                LOG_DIR / "omnisync.log",
+                maxBytes=APP_LOG_MAX_BYTES,
+                backupCount=APP_LOG_BACKUP_COUNT,
+                encoding="utf-8",
+            ),
         ],
     )
 
@@ -293,8 +359,13 @@ app.add_middleware(
 @app.get("/api/logs")
 def get_normalized_logs() -> dict:
     events = LogParser(RAW_LOG_PATH).parse_recent()
+    try:
+        metrics = compute_metrics(events, resolved_ips.snapshot())
+    except Exception:
+        logger.exception("Metric aggregation failed; serving logs with empty metrics")
+        metrics = compute_metrics([], frozenset())
     logger.debug("Served %d normalized event(s) from %s", len(events), RAW_LOG_PATH.name)
-    return {"logs": events, "metrics": compute_metrics(events, resolved_ips.snapshot())}
+    return {"logs": events, "metrics": metrics}
 
 
 @app.post("/api/response/block-ip")

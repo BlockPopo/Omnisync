@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 
 const KILL_CHAIN_TACTICS = [
   { id: 'TA0043', name: 'Reconnaissance' },
@@ -32,20 +32,22 @@ function KillChainArrow() {
   )
 }
 
-function TacticBlock({ tactic, eventCount }) {
+const TacticBlock = memo(function TacticBlock({ tactic, eventCount }) {
   const isActive = eventCount > 0
   const stateStyle = isActive
-    ? 'border-rose-500 bg-rose-500/10 text-rose-400 shadow-lg shadow-rose-500/10'
-    : 'border-slate-700 text-slate-500'
+    ? 'border-rose-500 bg-rose-500/10 text-rose-400 shadow-lg shadow-rose-500/10 hover:bg-rose-500/15'
+    : 'border-slate-700 text-slate-500 shadow-none hover:border-slate-600'
 
   return (
-    <div className={`flex min-w-28 flex-1 flex-col gap-1 self-stretch rounded-lg border px-3 py-3 transition-colors ${stateStyle}`}>
+    <div
+      className={`flex min-w-28 flex-1 flex-col gap-1 self-stretch rounded-lg border px-3 py-3 transition-all duration-300 ease-out ${stateStyle}`}
+    >
       <span className="font-mono text-[11px] opacity-70">{tactic.id}</span>
       <span className="text-sm font-semibold">{tactic.name}</span>
       <span className="text-xs opacity-80">{isActive ? `${eventCount} event(s) detected` : 'No activity'}</span>
     </div>
   )
-}
+})
 
 function MitreWidget({ logs }) {
   const eventCountsByTactic = useMemo(() => countEventsByTactic(logs), [logs])
@@ -72,4 +74,4 @@ function MitreWidget({ logs }) {
   )
 }
 
-export default MitreWidget
+export default memo(MitreWidget)

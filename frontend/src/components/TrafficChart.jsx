@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 const SERIES = [
@@ -7,6 +8,13 @@ const SERIES = [
 const SWATCH_BY_KEY = Object.fromEntries(SERIES.map((series) => [series.key, series.swatch]))
 const GRID_STROKE = '#334155'
 const AXIS_TICK = { fill: '#64748b', fontSize: 11, fontFamily: 'ui-monospace, monospace' }
+const CHART_MARGIN = { top: 4, right: 8, bottom: 0, left: -16 }
+const X_AXIS_LINE = { stroke: GRID_STROKE }
+const TOOLTIP_CURSOR = { stroke: '#475569', strokeWidth: 1 }
+const ACTIVE_DOT_BY_KEY = Object.fromEntries(
+  SERIES.map((series) => [series.key, { r: 3, strokeWidth: 0, fill: series.stroke }]),
+)
+const EMPTY_TREND = []
 
 function TrafficTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null
@@ -41,7 +49,9 @@ function ChartLegend({ latestPoint }) {
   )
 }
 
-function TrafficChart({ trend = [] }) {
+const TOOLTIP_CONTENT = <TrafficTooltip />
+
+function TrafficChart({ trend = EMPTY_TREND }) {
   const latestPoint = trend.at(-1)
 
   return (
@@ -56,7 +66,7 @@ function TrafficChart({ trend = [] }) {
 
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={trend} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
+          <AreaChart data={trend} margin={CHART_MARGIN}>
             <defs>
               {SERIES.map((series) => (
                 <linearGradient key={series.key} id={`traffic-fill-${series.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -66,9 +76,9 @@ function TrafficChart({ trend = [] }) {
               ))}
             </defs>
             <CartesianGrid stroke={GRID_STROKE} strokeDasharray="3 3" strokeWidth={0.5} vertical={false} />
-            <XAxis dataKey="time" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: GRID_STROKE }} minTickGap={40} />
+            <XAxis dataKey="time" tick={AXIS_TICK} tickLine={false} axisLine={X_AXIS_LINE} minTickGap={40} />
             <YAxis allowDecimals={false} tick={AXIS_TICK} tickLine={false} axisLine={false} width={40} />
-            <Tooltip content={<TrafficTooltip />} cursor={{ stroke: '#475569', strokeWidth: 1 }} />
+            <Tooltip content={TOOLTIP_CONTENT} cursor={TOOLTIP_CURSOR} />
             {SERIES.map((series) => (
               <Area
                 key={series.key}
@@ -80,7 +90,7 @@ function TrafficChart({ trend = [] }) {
                 fill={`url(#traffic-fill-${series.key})`}
                 isAnimationActive={false}
                 dot={false}
-                activeDot={{ r: 3, strokeWidth: 0, fill: series.stroke }}
+                activeDot={ACTIVE_DOT_BY_KEY[series.key]}
               />
             ))}
           </AreaChart>
@@ -90,4 +100,4 @@ function TrafficChart({ trend = [] }) {
   )
 }
 
-export default TrafficChart
+export default memo(TrafficChart)

@@ -1,8 +1,10 @@
+import { memo } from 'react'
+
 const numberFormatter = new Intl.NumberFormat('en-US')
 
 const METRIC_CARDS = [
   {
-    key: 'total_events',
+    key: 'totalEvents',
     label: '총 수집된 이벤트',
     caption: 'Total Events',
     accent: 'text-cyan-300',
@@ -10,34 +12,34 @@ const METRIC_CARDS = [
     describe: () => '최근 수집 윈도우 기준',
   },
   {
-    key: 'blocked_threats',
+    key: 'blockedThreats',
     label: '차단된 위협',
     caption: 'Blocked Threats',
     accent: 'text-rose-400',
     glow: 'from-rose-500/15',
-    describe: (metrics) => {
-      if (!metrics.total_events) return '차단율 -'
-      return `차단율 ${((metrics.blocked_threats / metrics.total_events) * 100).toFixed(1)}%`
+    describe: ({ totalEvents, blockedThreats }) => {
+      if (!totalEvents) return '차단율 -'
+      return `차단율 ${((blockedThreats / totalEvents) * 100).toFixed(1)}%`
     },
   },
   {
-    key: 'active_alerts',
+    key: 'activeAlerts',
     label: '활성 중요 알람',
     caption: 'Active Alerts',
     accent: 'text-amber-300',
     glow: 'from-amber-500/15',
-    describe: (metrics) => (metrics.active_alerts > 0 ? '즉시 대응 필요' : '대응 대기 알람 없음'),
+    describe: ({ activeAlerts }) => (activeAlerts > 0 ? '즉시 대응 필요' : '대응 대기 알람 없음'),
   },
 ]
 
-function MetricCard({ card, metrics }) {
-  const value = metrics?.[card.key]
-  const isAlerting = card.key === 'active_alerts' && value > 0
+function MetricCard({ card, counts, isReady }) {
+  const value = counts[card.key]
+  const isAlerting = card.key === 'activeAlerts' && value > 0
 
   return (
     <article
-      className={`relative overflow-hidden rounded-lg border bg-slate-800/50 px-5 py-4 backdrop-blur ${
-        isAlerting ? 'border-amber-500/40' : 'border-slate-700'
+      className={`relative overflow-hidden rounded-lg border bg-slate-800/50 px-5 py-4 backdrop-blur transition-colors duration-300 ${
+        isAlerting ? 'border-amber-500/40' : 'border-slate-700 hover:border-slate-600'
       }`}
     >
       <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${card.glow} to-transparent`} />
@@ -49,21 +51,24 @@ function MetricCard({ card, metrics }) {
         {isAlerting && <span className="mt-1 h-2 w-2 animate-pulse rounded-full bg-amber-400" />}
       </div>
       <p className={`relative mt-3 font-mono text-3xl font-bold tabular-nums ${card.accent}`}>
-        {value === undefined ? '—' : numberFormatter.format(value)}
+        {isReady ? numberFormatter.format(value) : '—'}
       </p>
-      <p className="relative mt-1 text-xs text-slate-500">{metrics ? card.describe(metrics) : '집계 대기 중'}</p>
+      <p className="relative mt-1 text-xs text-slate-500">{isReady ? card.describe(counts) : '집계 대기 중'}</p>
     </article>
   )
 }
 
-function MetricsCards({ metrics }) {
+function MetricsCards({ totalEvents, blockedThreats, activeAlerts }) {
+  const isReady = [totalEvents, blockedThreats, activeAlerts].every(Number.isFinite)
+  const counts = { totalEvents, blockedThreats, activeAlerts }
+
   return (
     <div className="grid gap-4 sm:grid-cols-3">
       {METRIC_CARDS.map((card) => (
-        <MetricCard key={card.key} card={card} metrics={metrics} />
+        <MetricCard key={card.key} card={card} counts={counts} isReady={isReady} />
       ))}
     </div>
   )
 }
 
-export default MetricsCards
+export default memo(MetricsCards)

@@ -47,19 +47,40 @@ export function withAlertActivity(alerts, maliciousIps) {
     .sort((a, b) => Number(b.isActive) - Number(a.isActive) || b.lastSeenAt - a.lastSeenAt)
 }
 
+export const MAX_TRACKED_ALERTS = 100
+
+function mergeAlertWithBurst(existing, burst) {
+  const merged = {
+    ip: burst.ip,
+    firstSeenAt: Math.min(existing?.firstSeenAt ?? Number.POSITIVE_INFINITY, burst.firstSeenAt),
+    lastSeenAt: Math.max(existing?.lastSeenAt ?? 0, burst.lastSeenAt),
+    peakCount: Math.max(existing?.peakCount ?? 0, burst.count),
+    vendors: [...new Set([...(existing?.vendors ?? []), ...burst.vendors])],
+  }
+
+  const isUnchanged =
+    existing &&
+    existing.firstSeenAt === merged.firstSeenAt &&
+    existing.lastSeenAt === merged.lastSeenAt &&
+    existing.peakCount === merged.peakCount &&
+    existing.vendors.length === merged.vendors.length
+  return isUnchanged ? existing : merged
+}
+
+/** Returns `existingAlerts` itself when no burst changed anything, so polling stays render-free. */
 export function mergeCriticalAlerts(existingAlerts, bursts) {
   const alertsByIp = new Map(existingAlerts.map((alert) => [alert.ip, alert]))
+  let hasChanged = false
 
   for (const burst of bursts) {
     const existing = alertsByIp.get(burst.ip)
-    alertsByIp.set(burst.ip, {
-      ip: burst.ip,
-      firstSeenAt: Math.min(existing?.firstSeenAt ?? Number.POSITIVE_INFINITY, burst.firstSeenAt),
-      lastSeenAt: Math.max(existing?.lastSeenAt ?? 0, burst.lastSeenAt),
-      peakCount: Math.max(existing?.peakCount ?? 0, burst.count),
-      vendors: [...new Set([...(existing?.vendors ?? []), ...burst.vendors])],
-    })
+    const merged = mergeAlertWithBurst(existing, burst)
+    if (merged !== existing) {
+      alertsByIp.set(burst.ip, merged)
+      hasChanged = true
+    }
   }
 
-  return [...alertsByIp.values()].sort((a, b) => b.lastSeenAt - a.lastSeenAt)
+  if (!hasChanged) return existingAlerts
+  return [...alertsByIp.values()].sort((a, b) => b.lastSeenAt - a.lastSeenAt).slice(0, MAX_TRACKED_ALERTS)
 }

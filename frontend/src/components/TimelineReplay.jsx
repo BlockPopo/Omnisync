@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { formatReplayTime } from '../utils/replayTime.js'
 
 const SLIDER_STEP_MS = 1000
@@ -41,7 +42,7 @@ function ReplayTimeDisplay({ currentTime, isLive, onGoLive }) {
       <button
         type="button"
         onClick={onGoLive}
-        className="rounded-md border border-slate-600 px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-colors hover:border-rose-500/50 hover:text-rose-400"
+        className="rounded-md border border-slate-600 px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-colors duration-200 hover:border-rose-500/50 hover:bg-rose-500/5 hover:text-rose-400"
       >
         Live
       </button>
@@ -66,7 +67,7 @@ function TimelineReplay({
         type="button"
         onClick={onTogglePlay}
         aria-label={isPlaying ? '일시정지' : '재생'}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-cyan-500/50 text-cyan-400 transition-colors hover:bg-cyan-500/10"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-cyan-500/50 text-cyan-400 transition-colors duration-200 hover:border-cyan-400 hover:bg-cyan-500/10 active:bg-cyan-500/20"
       >
         {isPlaying ? <PauseIcon /> : <PlayIcon />}
       </button>
@@ -99,4 +100,4 @@ function TimelineReplay({
   )
 }
 
-export default TimelineReplay
+export default memo(TimelineReplay)
