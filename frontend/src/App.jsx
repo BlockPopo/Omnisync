@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import ChartErrorBoundary from './components/ChartErrorBoundary.jsx'
 import CriticalAlertsPanel from './components/CriticalAlertsPanel.jsx'
 import LogTable from './components/LogTable.jsx'
 import MetricsCards from './components/MetricsCards.jsx'
@@ -14,6 +15,7 @@ import {
   collectMaliciousSourceIps,
   detectBurstSources,
   mergeCriticalAlerts,
+  resolveBurstThreshold,
   withAlertActivity,
 } from './utils/threatDetection.js'
 
@@ -68,6 +70,9 @@ function App() {
   const alertedIpsRef = useRef(new Set())
   const resolvedIpsRef = useRef(new Set())
 
+  const burstThreshold = resolveBurstThreshold(metrics?.alert_threshold)
+  const trafficTrend = Array.isArray(metrics?.traffic_trend) ? metrics.traffic_trend : undefined
+
   const alertsWithActivity = useMemo(
     () => withAlertActivity(criticalAlerts, collectMaliciousSourceIps(logs)),
     [criticalAlerts, logs],
@@ -75,7 +80,9 @@ function App() {
 
   const replayTimeRange = useMemo(() => getReplayTimeRange(logs), [logs])
   const isLive = currentReplayTime === null
-  const effectiveReplayTime = currentReplayTime ?? replayTimeRange?.end ?? Number.POSITIVE_INFINITY
+  const effectiveReplayTime = isLive
+    ? (replayTimeRange?.end ?? Number.POSITIVE_INFINITY)
+    : Math.max(currentReplayTime, replayTimeRange?.start ?? currentReplayTime)
   const replayedLogs = useMemo(
     () => (isLive ? logs : logs.filter((log) => isLoggedBefore(log, effectiveReplayTime))),
     [logs, isLive, effectiveReplayTime],
@@ -89,7 +96,7 @@ function App() {
     const timer = setInterval(() => {
       setCurrentReplayTime((previousTime) => {
         if (previousTime === null) return null
-        const nextTime = previousTime + stepMs
+        const nextTime = Math.max(previousTime, start) + stepMs
         return nextTime >= end ? null : nextTime
       })
     }, REPLAY_TICK_MS)
@@ -130,8 +137,8 @@ function App() {
   }, [])
 
   const registerCriticalAlerts = useCallback(
-    (latestLogs) => {
-      const bursts = detectBurstSources(latestLogs).filter((burst) => !resolvedIpsRef.current.has(burst.ip))
+    (latestLogs, threshold) => {
+      const bursts = detectBurstSources(latestLogs, threshold).filter((burst) => !resolvedIpsRef.current.has(burst.ip))
       if (bursts.length === 0) return
 
       const detectedAt = Date.now()
@@ -167,6 +174,7 @@ function App() {
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         pushToasts([{ id: `block-${ip}-${Date.now()}`, variant: 'blockApplied', ip }])
       } catch (blockError) {
+        resolvedIpsRef.current.delete(ip)
         pushToasts([{ id: `block-failed-${ip}-${Date.now()}`, variant: 'blockFailed', ip, reason: blockError.message }])
       }
     },
@@ -177,7 +185,7 @@ function App() {
     let inFlightController = null
 
     const pollLogs = async () => {
-      if (inFlightController) return
+      if (inFlightController || document.visibilityState === 'hidden') return
       const controller = new AbortController()
       inFlightController = controller
       try {
@@ -185,11 +193,12 @@ function App() {
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const payload = await response.json()
         const latestLogs = Array.isArray(payload?.logs) ? payload.logs : []
+        const latestMetrics = payload?.metrics ?? null
         setLogs((previousLogs) => reconcileLogs(previousLogs, latestLogs))
-        setMetrics(payload?.metrics ?? null)
+        setMetrics(latestMetrics)
         setError(null)
         setLastSyncedAt(Date.now())
-        registerCriticalAlerts(latestLogs)
+        registerCriticalAlerts(latestLogs, resolveBurstThreshold(latestMetrics?.alert_threshold))
       } catch (fetchError) {
         if (fetchError.name === 'AbortError') return
         setError(fetchError.message)
@@ -199,10 +208,14 @@ function App() {
       }
     }
 
+    const pollWhenVisible = () => document.visibilityState === 'visible' && pollLogs()
+
     pollLogs()
     const timer = setInterval(pollLogs, POLL_INTERVAL_MS)
+    document.addEventListener('visibilitychange', pollWhenVisible)
     return () => {
       clearInterval(timer)
+      document.removeEventListener('visibilitychange', pollWhenVisible)
       inFlightController?.abort()
     }
   }, [registerCriticalAlerts])
@@ -224,12 +237,18 @@ function App() {
           blockedThreats={metrics?.blocked_threats}
           activeAlerts={metrics?.active_alerts}
         />
-        <Suspense fallback={<TrafficChartSkeleton />}>
-          <TrafficChart trend={metrics?.traffic_trend} />
-        </Suspense>
+        <ChartErrorBoundary>
+          <Suspense fallback={<TrafficChartSkeleton />}>
+            <TrafficChart trend={trafficTrend} />
+          </Suspense>
+        </ChartErrorBoundary>
         <div className="grid flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <aside className="xl:sticky xl:top-8 xl:col-start-2 xl:row-start-1">
-            <CriticalAlertsPanel alerts={alertsWithActivity} onBlockIp={blockMaliciousIp} />
+            <CriticalAlertsPanel
+              alerts={alertsWithActivity}
+              burstThreshold={burstThreshold}
+              onBlockIp={blockMaliciousIp}
+            />
           </aside>
           <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-1">
             <MitreWidget logs={replayedLogs} />

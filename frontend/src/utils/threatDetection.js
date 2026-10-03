@@ -1,14 +1,19 @@
 import { parseTimestamp } from './replayTime.js'
 
-export const BURST_THRESHOLD = 5
-const BURST_ACTIONS = new Set(['blocked', 'dropped'])
+export const DEFAULT_BURST_THRESHOLD = 5
+const BURST_COUNTED_ACTIONS = new Set(['blocked', 'dropped'])
 const UNKNOWN_IP = 'N/A'
 
-export function detectBurstSources(logs, threshold = BURST_THRESHOLD) {
+/** The backend owns the threshold (`metrics.alert_threshold`); fall back only if it is missing or invalid. */
+export function resolveBurstThreshold(serverThreshold) {
+  return Number.isInteger(serverThreshold) && serverThreshold > 0 ? serverThreshold : DEFAULT_BURST_THRESHOLD
+}
+
+export function detectBurstSources(logs, threshold = DEFAULT_BURST_THRESHOLD) {
   const statsByIp = new Map()
 
   for (const log of logs) {
-    if (!BURST_ACTIONS.has(log.Action) || !log.Source_IP || log.Source_IP === UNKNOWN_IP) continue
+    if (!BURST_COUNTED_ACTIONS.has(log.Action) || !log.Source_IP || log.Source_IP === UNKNOWN_IP) continue
     const stats = statsByIp.get(log.Source_IP) ?? {
       ip: log.Source_IP,
       count: 0,
@@ -34,7 +39,7 @@ export function detectBurstSources(logs, threshold = BURST_THRESHOLD) {
 export function collectMaliciousSourceIps(logs) {
   const maliciousIps = new Set()
   for (const log of logs) {
-    if (BURST_ACTIONS.has(log.Action) && log.Source_IP && log.Source_IP !== UNKNOWN_IP) {
+    if (BURST_COUNTED_ACTIONS.has(log.Action) && log.Source_IP && log.Source_IP !== UNKNOWN_IP) {
       maliciousIps.add(log.Source_IP)
     }
   }

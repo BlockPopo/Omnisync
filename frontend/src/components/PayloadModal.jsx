@@ -1,10 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const HASH_UNAVAILABLE = 'unavailable'
 const HASH_PREVIEW_HEAD = 10
 const HASH_PREVIEW_TAIL = 13
 const COPY_FEEDBACK_MS = 1500
 const COPY_STATUS_LABELS = { idle: '복사', copied: '복사됨', failed: '복사 실패' }
+const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+function trapTabKey(event, container) {
+  const focusable = [...(container?.querySelectorAll(FOCUSABLE_SELECTOR) ?? [])]
+  if (focusable.length === 0) {
+    event.preventDefault()
+    return
+  }
+  const first = focusable[0]
+  const last = focusable.at(-1)
+  const isFocusInside = container.contains(document.activeElement)
+
+  if (event.shiftKey && (document.activeElement === first || !isFocusInside)) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && (document.activeElement === last || !isFocusInside)) {
+    event.preventDefault()
+    first.focus()
+  }
+}
 
 async function computeSha256(text) {
   if (!globalThis.crypto?.subtle) return null
@@ -43,7 +63,7 @@ function formatHashPreview(hash) {
 
 function CloseIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="h-5 w-5">
       <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
     </svg>
   )
@@ -51,7 +71,7 @@ function CloseIcon() {
 
 function HashIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 shrink-0 text-amber-400">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-400">
       <path strokeLinecap="round" d="M9 3L7 21M17 3l-2 18M4 8h17M3 16h17" />
     </svg>
   )
@@ -59,7 +79,7 @@ function HashIcon() {
 
 function WarningIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5 text-rose-400">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="h-5 w-5 text-rose-400">
       <path strokeLinejoin="round" d="M12 3L2 21h20L12 3z" />
       <path strokeLinecap="round" d="M12 10v5M12 18h.01" />
     </svg>
@@ -99,6 +119,16 @@ function HashBadge({ hash }) {
 
 function PayloadModal({ payload, onClose }) {
   const [hash, setHash] = useState(null)
+  const dialogRef = useRef(null)
+  const closeButtonRef = useRef(null)
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement
+    closeButtonRef.current?.focus()
+    return () => {
+      if (previouslyFocused?.isConnected) previouslyFocused.focus()
+    }
+  }, [])
 
   useEffect(() => {
     let isCancelled = false
@@ -111,9 +141,12 @@ function PayloadModal({ payload, onClose }) {
   }, [payload.value])
 
   useEffect(() => {
-    const closeOnEscape = (event) => event.key === 'Escape' && onClose()
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onClose()
+      else if (event.key === 'Tab') trapTabKey(event, dialogRef.current)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
   const closeOnOverlayClick = (event) => {
@@ -126,6 +159,7 @@ function PayloadModal({ payload, onClose }) {
       className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="payload-modal-title"
@@ -139,6 +173,7 @@ function PayloadModal({ payload, onClose }) {
             </h2>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="닫기"

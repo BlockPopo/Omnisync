@@ -2,12 +2,12 @@ import { memo, useMemo } from 'react'
 
 const TABLE_COLUMNS = ['Event ID', 'Timestamp', 'Vendor', 'Source IP', 'Action', 'Details', 'Analysis']
 
-const THREAT_ACTIONS = new Set(['blocked', 'dropped', 'denied', 'quarantined'])
-const SAFE_ACTIONS = new Set(['allowed', 'accepted', 'passed', 'delivered'])
+const THREAT_BADGE_ACTIONS = new Set(['blocked', 'dropped', 'denied', 'quarantined'])
+const SAFE_BADGE_ACTIONS = new Set(['allowed', 'accepted', 'passed', 'delivered'])
 
 function getActionBadgeStyle(action) {
-  if (THREAT_ACTIONS.has(action)) return 'bg-rose-500/10 text-rose-400 ring-rose-500/30'
-  if (SAFE_ACTIONS.has(action)) return 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/30'
+  if (THREAT_BADGE_ACTIONS.has(action)) return 'bg-rose-500/10 text-rose-400 ring-rose-500/30'
+  if (SAFE_BADGE_ACTIONS.has(action)) return 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/30'
   return 'bg-slate-500/10 text-slate-400 ring-slate-500/30'
 }
 
@@ -51,6 +51,7 @@ const LogRow = memo(function LogRow({ log, onAnalyze }) {
         <button
           type="button"
           onClick={() => onAnalyze(log)}
+          aria-label={`${log.Event_ID} 페이로드 분석`}
           className="rounded-md border border-cyan-500/40 px-3 py-1 text-xs font-semibold text-cyan-300 transition-colors duration-200 hover:border-cyan-400 hover:bg-cyan-500/10 hover:text-cyan-200 active:bg-cyan-500/20"
         >
           분석
@@ -66,10 +67,11 @@ function LogTable({ logs, onAnalyze }) {
   return (
     <div className="max-h-[32rem] overflow-auto rounded-lg border border-slate-700">
       <table className="w-full text-left text-sm">
+        <caption className="sr-only">정규화된 보안 이벤트 로그 (최신순)</caption>
         <thead className="sticky top-0 z-10 bg-slate-800 text-xs uppercase tracking-wider text-slate-400">
           <tr>
             {TABLE_COLUMNS.map((column) => (
-              <th key={column} className="border-b border-slate-700 px-4 py-3 font-semibold">
+              <th key={column} scope="col" className="border-b border-slate-700 px-4 py-3 font-semibold">
                 {column}
               </th>
             ))}

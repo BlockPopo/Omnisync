@@ -26,7 +26,7 @@ function countEventsByTactic(logs) {
 
 function KillChainArrow() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-5 w-5 shrink-0 text-slate-600">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-600">
       <path strokeLinecap="round" strokeLinejoin="round" d="M4 12h15m-5-5 5 5-5 5" />
     </svg>
   )

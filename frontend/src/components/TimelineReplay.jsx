@@ -5,7 +5,7 @@ const SLIDER_STEP_MS = 1000
 
 function PlayIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-5 w-5">
       <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.29-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
     </svg>
   )
@@ -13,7 +13,7 @@ function PlayIcon() {
 
 function PauseIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-5 w-5">
       <rect x="6" y="5" width="4" height="14" rx="1" />
       <rect x="14" y="5" width="4" height="14" rx="1" />
     </svg>
@@ -42,6 +42,7 @@ function ReplayTimeDisplay({ currentTime, isLive, onGoLive }) {
       <button
         type="button"
         onClick={onGoLive}
+        aria-label="실시간 모드로 복귀"
         className="rounded-md border border-slate-600 px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-colors duration-200 hover:border-rose-500/50 hover:bg-rose-500/5 hover:text-rose-400"
       >
         Live
@@ -87,6 +88,7 @@ function TimelineReplay({
           value={currentTime}
           onChange={(event) => onSeek(Number(event.target.value))}
           aria-label="리플레이 시점"
+          aria-valuetext={isLive ? `실시간, ${formatReplayTime(currentTime)}` : formatReplayTime(currentTime)}
           className="w-full cursor-pointer accent-cyan-400"
         />
         <div className="flex justify-between font-mono text-[11px] text-slate-500">

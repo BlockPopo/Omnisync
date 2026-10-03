@@ -1,7 +1,22 @@
-import { memo, useEffect } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
 // Must match the `toast-timer` animation duration in tailwind.config.js.
 const TOAST_DURATION_MS = 3000
+
+/** Calls `onExpire` after `durationMs` of un-paused time; pausing keeps the remaining budget. */
+function usePausableTimeout(onExpire, durationMs, isPaused) {
+  const remainingMsRef = useRef(durationMs)
+
+  useEffect(() => {
+    if (isPaused) return
+    const startedAt = Date.now()
+    const timer = setTimeout(onExpire, Math.max(remainingMsRef.current, 0))
+    return () => {
+      clearTimeout(timer)
+      remainingMsRef.current -= Date.now() - startedAt
+    }
+  }, [onExpire, isPaused])
+}
 
 function IpLabel({ ip, tone }) {
   return <span className={`font-mono font-semibold ${tone}`}>{ip}</span>
@@ -9,6 +24,7 @@ function IpLabel({ ip, tone }) {
 
 const TOAST_VARIANTS = {
   burst: {
+    role: 'alert',
     border: 'border-l-rose-500',
     icon: 'text-rose-400',
     timer: 'bg-rose-500/60',
@@ -26,6 +42,7 @@ const TOAST_VARIANTS = {
     renderDetail: (toast) => `차단 ${toast.count}건 탐지 · Critical Alerts에 등록됨`,
   },
   blockApplied: {
+    role: 'status',
     border: 'border-l-emerald-500',
     icon: 'text-emerald-400',
     timer: 'bg-emerald-500/60',
@@ -38,6 +55,7 @@ const TOAST_VARIANTS = {
     renderDetail: () => 'SOAR Playbook 실행 완료 · Resolved',
   },
   blockFailed: {
+    role: 'alert',
     border: 'border-l-amber-500',
     icon: 'text-amber-400',
     timer: 'bg-amber-500/60',
@@ -58,19 +76,35 @@ const TOAST_VARIANTS = {
 
 function Toast({ toast, onDismiss }) {
   const variant = TOAST_VARIANTS[toast.variant] ?? TOAST_VARIANTS.burst
+  const [isHovered, setIsHovered] = useState(false)
+  const [isFocusWithin, setIsFocusWithin] = useState(false)
+  const isPaused = isHovered || isFocusWithin
 
-  useEffect(() => {
-    const timer = setTimeout(() => onDismiss(toast.id), TOAST_DURATION_MS)
-    return () => clearTimeout(timer)
-  }, [toast.id, onDismiss])
+  const dismiss = useCallback(() => onDismiss(toast.id), [onDismiss, toast.id])
+  usePausableTimeout(dismiss, TOAST_DURATION_MS, isPaused)
+
+  const handleBlur = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setIsFocusWithin(false)
+  }
 
   return (
     <div
-      role="status"
-      className={`pointer-events-auto relative w-80 animate-toast-in overflow-hidden rounded-md border border-l-[3px] border-slate-700 bg-slate-900/95 shadow-xl shadow-black/40 backdrop-blur ${variant.border}`}
+      role={variant.role}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocusWithin(true)}
+      onBlur={handleBlur}
+      className={`pointer-events-auto relative w-80 animate-toast-in overflow-hidden rounded-md border border-l-[3px] border-slate-700 bg-slate-900/95 shadow-xl shadow-black/40 backdrop-blur transition-colors duration-200 hover:border-slate-600 ${variant.border}`}
     >
       <div className="flex items-start gap-3 px-4 py-3">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`mt-0.5 h-4 w-4 shrink-0 ${variant.icon}`}>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+          className={`mt-0.5 h-4 w-4 shrink-0 ${variant.icon}`}
+        >
           {variant.iconPath}
         </svg>
         <div className="min-w-0 flex-1">
@@ -79,27 +113,32 @@ function Toast({ toast, onDismiss }) {
         </div>
         <button
           type="button"
-          onClick={() => onDismiss(toast.id)}
+          onClick={dismiss}
           aria-label="알림 닫기"
           className="rounded text-slate-500 transition-colors duration-200 hover:text-slate-300"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="h-4 w-4">
             <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
       </div>
-      <span className={`absolute inset-x-0 bottom-0 h-0.5 origin-left animate-toast-timer ${variant.timer}`} />
+      <span
+        aria-hidden="true"
+        className={`absolute inset-x-0 bottom-0 h-0.5 origin-left animate-toast-timer ${variant.timer} ${
+          isPaused ? '[animation-play-state:paused]' : '[animation-play-state:running]'
+        }`}
+      />
     </div>
   )
 }
 
 function ToastStack({ toasts, onDismiss }) {
   return (
-    <div aria-live="polite" className="pointer-events-none fixed bottom-6 right-6 z-40 flex flex-col gap-2">
+    <section aria-label="알림" className="pointer-events-none fixed bottom-6 right-6 z-40 flex flex-col gap-2">
       {toasts.map((toast) => (
         <Toast key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
-    </div>
+    </section>
   )
 }
 

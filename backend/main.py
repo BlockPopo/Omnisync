@@ -10,9 +10,13 @@ Endpoints:
     GET  http://127.0.0.1:8000/api/logs                -> {"logs": [...], "metrics": {...}}
     POST http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: mark an alert IP as resolved
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
+
+Environment:
+    OMNISYNC_ALLOWED_ORIGINS   comma-separated CORS origins (default: Vite dev server on :5173)
 """
 
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -26,7 +30,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, IPvAnyAddress
+from pydantic import BaseModel, IPvAnyAddress, field_validator
 
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 RAW_LOG_PATH = LOG_DIR / "dummy_raw.log"
@@ -38,10 +42,16 @@ WARNED_LINE_MEMORY = 2048
 APP_LOG_MAX_BYTES = 5 * 1024 * 1024
 APP_LOG_BACKUP_COUNT = 3
 NOT_AVAILABLE = "N/A"
-FRONTEND_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+DEFAULT_ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+FRONTEND_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("OMNISYNC_ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
+    if origin.strip()
+]
 BLOCKED_ACTIONS = frozenset({"blocked", "dropped"})
 ALERT_BURST_THRESHOLD = 5
 TRAFFIC_TREND_SECONDS = 60
+MAX_RESOLVED_IPS = 10_000
 
 logger = logging.getLogger("omnisync")
 
@@ -71,6 +81,13 @@ def to_local_isoformat(timestamp: datetime) -> str:
     return timestamp.astimezone().isoformat()
 
 
+def normalize_ip(raw_ip: str | None) -> str:
+    try:
+        return str(ipaddress.ip_address(raw_ip))
+    except ValueError:
+        return NOT_AVAILABLE
+
+
 def build_cef_fields(
     vendor: str,
     timestamp: datetime,
@@ -81,7 +98,7 @@ def build_cef_fields(
     return {
         "Timestamp": to_local_isoformat(timestamp),
         "Vendor": vendor,
-        "Source_IP": source_ip or NOT_AVAILABLE,
+        "Source_IP": normalize_ip(source_ip),
         "Action": action.lower(),
         "Details": details,
     }
@@ -113,6 +130,10 @@ class BoundedKeySet:
             if len(self._keys) > self._capacity:
                 self._keys.popitem(last=False)
             return True
+
+    def snapshot(self) -> frozenset:
+        with self._lock:
+            return frozenset(self._keys)
 
 
 warned_lines = BoundedKeySet(WARNED_LINE_MEMORY)
@@ -259,19 +280,16 @@ class LogParser:
 
 
 class ResolvedIpRegistry:
-    """In-memory store of IPs already handled by a SOAR response (reset on server restart)."""
+    """In-memory, size-capped store of IPs already handled by a SOAR response (reset on server restart)."""
 
-    def __init__(self) -> None:
-        self._ips: set[str] = set()
-        self._lock = threading.Lock()
+    def __init__(self, capacity: int = MAX_RESOLVED_IPS) -> None:
+        self._ips = BoundedKeySet(capacity)
 
     def add(self, ip: str) -> None:
-        with self._lock:
-            self._ips.add(ip)
+        self._ips.add(ip)
 
     def snapshot(self) -> frozenset[str]:
-        with self._lock:
-            return frozenset(self._ips)
+        return self._ips.snapshot()
 
 
 resolved_ips = ResolvedIpRegistry()
@@ -293,7 +311,18 @@ def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str]) -> d
         "total_events": len(events),
         "blocked_threats": len(blocked_events),
         "active_alerts": active_alerts,
+        "alert_threshold": ALERT_BURST_THRESHOLD,
         "traffic_trend": compute_traffic_trend(events),
+    }
+
+
+def empty_metrics() -> dict:
+    return {
+        "total_events": 0,
+        "blocked_threats": 0,
+        "active_alerts": 0,
+        "alert_threshold": ALERT_BURST_THRESHOLD,
+        "traffic_trend": [],
     }
 
 
@@ -327,6 +356,13 @@ def compute_traffic_trend(events: list[dict], window_seconds: int = TRAFFIC_TREN
 class BlockIpRequest(BaseModel):
     ip: IPvAnyAddress
 
+    @field_validator("ip")
+    @classmethod
+    def reject_non_blockable(cls, ip: ipaddress.IPv4Address | ipaddress.IPv6Address):
+        if ip.is_unspecified or ip.is_loopback or ip.is_multicast or ip.is_reserved or ip.is_link_local:
+            raise ValueError("loopback, unspecified, multicast, reserved and link-local addresses cannot be blocked")
+        return ip
+
 
 def configure_logging() -> None:
     LOG_DIR.mkdir(exist_ok=True)
@@ -352,7 +388,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type"],
 )
 
 
@@ -363,7 +399,7 @@ def get_normalized_logs() -> dict:
         metrics = compute_metrics(events, resolved_ips.snapshot())
     except Exception:
         logger.exception("Metric aggregation failed; serving logs with empty metrics")
-        metrics = compute_metrics([], frozenset())
+        metrics = empty_metrics()
     logger.debug("Served %d normalized event(s) from %s", len(events), RAW_LOG_PATH.name)
     return {"logs": events, "metrics": metrics}
 
