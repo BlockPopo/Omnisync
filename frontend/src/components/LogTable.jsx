@@ -1,25 +1,8 @@
 import { memo, useMemo } from 'react'
+import ActionBadge from './ActionBadge.jsx'
 
 const TABLE_COLUMNS = ['Event ID', 'Timestamp', 'Vendor', 'Source IP', 'Action', 'Details', 'Analysis']
-
-const THREAT_BADGE_ACTIONS = new Set(['blocked', 'dropped', 'denied', 'quarantined'])
-const SAFE_BADGE_ACTIONS = new Set(['allowed', 'accepted', 'passed', 'delivered'])
-
-function getActionBadgeStyle(action) {
-  if (THREAT_BADGE_ACTIONS.has(action)) return 'bg-rose-500/10 text-rose-400 ring-rose-500/30'
-  if (SAFE_BADGE_ACTIONS.has(action)) return 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/30'
-  return 'bg-slate-500/10 text-slate-400 ring-slate-500/30'
-}
-
-function ActionBadge({ action }) {
-  return (
-    <span
-      className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold uppercase ring-1 ring-inset ${getActionBadgeStyle(action)}`}
-    >
-      {action}
-    </span>
-  )
-}
+const DEFAULT_EMPTY_MESSAGE = '표시할 이벤트가 없습니다.'
 
 function DetailsList({ details }) {
   return (
@@ -61,11 +44,11 @@ const LogRow = memo(function LogRow({ log, onAnalyze }) {
   )
 })
 
-function LogTable({ logs, onAnalyze }) {
+function LogTable({ logs, onAnalyze, emptyMessage = DEFAULT_EMPTY_MESSAGE, heightClassName = 'max-h-[32rem]' }) {
   const newestFirstLogs = useMemo(() => [...logs].reverse(), [logs])
 
   return (
-    <div className="max-h-[32rem] overflow-auto rounded-lg border border-slate-700">
+    <div className={`overflow-auto rounded-lg border border-slate-700 ${heightClassName}`}>
       <table className="w-full text-left text-sm">
         <caption className="sr-only">정규화된 보안 이벤트 로그 (최신순)</caption>
         <thead className="sticky top-0 z-10 bg-slate-800 text-xs uppercase tracking-wider text-slate-400">
@@ -81,7 +64,7 @@ function LogTable({ logs, onAnalyze }) {
           {logs.length === 0 && (
             <tr>
               <td colSpan={TABLE_COLUMNS.length} className="px-4 py-8 text-center text-slate-500">
-                현재 리플레이 시점 이전에 발생한 이벤트가 없습니다.
+                {emptyMessage}
               </td>
             </tr>
           )}

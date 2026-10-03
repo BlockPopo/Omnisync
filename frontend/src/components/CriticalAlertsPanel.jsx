@@ -1,4 +1,5 @@
 import { memo, useId, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { formatReplayTime } from '../utils/replayTime.js'
 
 const STATE_TRANSITION = 'transition-all duration-300 ease-out'
@@ -46,9 +47,15 @@ const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
   return (
     <li className={`rounded-md border px-3 py-2.5 ${STATE_TRANSITION} ${cardStyle}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className={`font-mono text-sm font-semibold ${STATE_TRANSITION} ${isActive ? 'text-rose-300' : 'text-slate-300'}`}>
+        <Link
+          to={`/logs?ip=${encodeURIComponent(alert.ip)}`}
+          title={`${alert.ip} 관련 로그 상세 분석`}
+          className={`rounded font-mono text-sm font-semibold underline-offset-4 hover:underline ${STATE_TRANSITION} ${
+            isActive ? 'text-rose-300' : 'text-slate-300'
+          }`}
+        >
           {alert.ip}
-        </span>
+        </Link>
         <div className="flex items-center gap-1.5">
           <AlertStatusBadge isActive={isActive} />
           <span
@@ -69,7 +76,7 @@ const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
       </dl>
       <button
         type="button"
-        onClick={() => onBlockIp(alert.ip)}
+        onClick={() => onBlockIp(alert)}
         disabled={!isActive}
         aria-label={`${alert.ip} 방화벽 차단`}
         aria-describedby={isActive ? undefined : inactiveReasonId}

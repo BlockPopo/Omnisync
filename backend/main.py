@@ -9,6 +9,7 @@ Run the live log generator in another terminal:
 Endpoints:
     GET  http://127.0.0.1:8000/api/logs                -> {"logs": [...], "metrics": {...}}
     POST http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: mark an alert IP as resolved
+    GET  http://127.0.0.1:8000/api/response/history    -> SOAR response history (newest first)
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
 
 Environment:
@@ -22,15 +23,17 @@ import logging
 import os
 import re
 import threading
-from collections import Counter, OrderedDict
+import uuid
+from collections import Counter, OrderedDict, deque
 from collections.abc import Callable, Hashable, Iterator
 from datetime import datetime, timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, IPvAnyAddress, field_validator
+from pydantic import BaseModel, Field, IPvAnyAddress, field_validator
 
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 RAW_LOG_PATH = LOG_DIR / "dummy_raw.log"
@@ -52,6 +55,9 @@ BLOCKED_ACTIONS = frozenset({"blocked", "dropped"})
 ALERT_BURST_THRESHOLD = 5
 TRAFFIC_TREND_SECONDS = 60
 MAX_RESOLVED_IPS = 10_000
+MAX_RESPONSE_HISTORY = 500
+BLOCK_PLAYBOOK = "FortiGate Block IP"
+BLOCK_POLICY = "FortiGate"
 
 logger = logging.getLogger("omnisync")
 
@@ -280,16 +286,38 @@ class LogParser:
 
 
 class ResolvedIpRegistry:
-    """In-memory, size-capped store of IPs already handled by a SOAR response (reset on server restart)."""
+    """In-memory, size-capped store of SOAR responses (reset on server restart).
 
-    def __init__(self, capacity: int = MAX_RESOLVED_IPS) -> None:
+    `snapshot()` feeds alert exclusion; `history()` keeps an audit trail of each response, newest first.
+    """
+
+    def __init__(self, capacity: int = MAX_RESOLVED_IPS, history_limit: int = MAX_RESPONSE_HISTORY) -> None:
         self._ips = BoundedKeySet(capacity)
+        self._history: deque[dict] = deque(maxlen=history_limit)
+        self._history_lock = threading.Lock()
 
-    def add(self, ip: str) -> None:
+    def add(self, ip: str, peak_count: int | None = None, vendors: list[str] | None = None) -> dict:
+        record = {
+            "response_id": f"SOAR-{uuid.uuid4().hex[:10].upper()}",
+            "ip": ip,
+            "playbook": BLOCK_PLAYBOOK,
+            "policy": BLOCK_POLICY,
+            "status": "resolved",
+            "resolved_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "peak_count": peak_count,
+            "vendors": vendors or [],
+        }
         self._ips.add(ip)
+        with self._history_lock:
+            self._history.appendleft(record)
+        return record
 
     def snapshot(self) -> frozenset[str]:
         return self._ips.snapshot()
+
+    def history(self) -> list[dict]:
+        with self._history_lock:
+            return list(self._history)
 
 
 resolved_ips = ResolvedIpRegistry()
@@ -353,8 +381,13 @@ def compute_traffic_trend(events: list[dict], window_seconds: int = TRAFFIC_TREN
     return trend
 
 
+VendorName = Annotated[str, Field(min_length=1, max_length=32, pattern=r"^[\w .-]+$")]
+
+
 class BlockIpRequest(BaseModel):
     ip: IPvAnyAddress
+    peak_count: int | None = Field(default=None, ge=0, le=1_000_000)
+    vendors: list[VendorName] = Field(default_factory=list, max_length=8)
 
     @field_validator("ip")
     @classmethod
@@ -406,10 +439,14 @@ def get_normalized_logs() -> dict:
 
 @app.post("/api/response/block-ip")
 def block_ip(request: BlockIpRequest) -> dict:
-    ip = str(request.ip)
-    resolved_ips.add(ip)
-    logger.info("SOAR response: FortiGate block policy updated for %s", ip)
-    return {"ip": ip, "status": "resolved", "policy": "FortiGate"}
+    record = resolved_ips.add(str(request.ip), request.peak_count, request.vendors)
+    logger.info("SOAR response %s: %s policy updated for %s", record["response_id"], BLOCK_POLICY, record["ip"])
+    return record
+
+
+@app.get("/api/response/history")
+def get_response_history() -> dict:
+    return {"history": resolved_ips.history()}
 
 
 def print_normalized_logs() -> None:
