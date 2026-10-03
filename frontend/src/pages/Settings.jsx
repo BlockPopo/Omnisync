@@ -27,7 +27,7 @@ function Settings() {
   ]
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <PageHeader title="Settings" description="현재 적용 중인 런타임 구성입니다. 값은 환경변수와 서버 설정에서 관리되며 이 화면은 읽기 전용입니다." />
       <section aria-labelledby="runtime-config-title" className="rounded-lg border border-slate-700 bg-slate-800/50">
         <h3 id="runtime-config-title" className="border-b border-slate-700 px-5 py-3 text-sm font-semibold text-slate-200">

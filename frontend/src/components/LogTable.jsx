@@ -48,8 +48,8 @@ function LogTable({ logs, onAnalyze, emptyMessage = DEFAULT_EMPTY_MESSAGE, heigh
   const newestFirstLogs = useMemo(() => [...logs].reverse(), [logs])
 
   return (
-    <div className={`overflow-auto rounded-lg border border-slate-700 ${heightClassName}`}>
-      <table className="w-full text-left text-sm">
+    <div className={`relative w-full min-w-0 overflow-auto rounded-lg border border-slate-700 ${heightClassName}`}>
+      <table className="w-full min-w-[60rem] text-left text-sm">
         <caption className="sr-only">정규화된 보안 이벤트 로그 (최신순)</caption>
         <thead className="sticky top-0 z-10 bg-slate-800 text-xs uppercase tracking-wider text-slate-400">
           <tr>

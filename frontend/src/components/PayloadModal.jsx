@@ -120,11 +120,11 @@ function HashBadge({ hash }) {
 
 function SectionHeading({ id, title, caption }) {
   return (
-    <div className="flex items-baseline justify-between gap-2">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
       <h3 id={id} className="text-xs font-semibold uppercase tracking-wider text-slate-300">
         {title}
       </h3>
-      {caption && <span className="text-[11px] text-slate-500">{caption}</span>}
+      {caption && <span className="min-w-0 break-all text-[11px] text-slate-500">{caption}</span>}
     </div>
   )
 }

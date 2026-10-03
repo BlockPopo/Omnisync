@@ -55,7 +55,7 @@ function TrafficChart({ trend = EMPTY_TREND }) {
   const latestPoint = trend.at(-1)
 
   return (
-    <section className="w-full rounded-lg border border-slate-700 bg-transparent px-5 pb-3 pt-4">
+    <section className="w-full min-w-0 rounded-lg border border-slate-700 bg-transparent px-4 pb-3 pt-4 sm:px-5">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">Real-time Traffic</h2>

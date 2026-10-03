@@ -35,8 +35,8 @@ function ResponseHistoryTable({ history, isLoading, error }) {
         </h2>
         <span className="font-mono text-xs text-slate-500">{history.length} records</span>
       </header>
-      <div className="max-h-[calc(100vh-16rem)] overflow-auto">
-        <table className="w-full text-left text-sm">
+      <div className="relative max-h-[calc(100vh-16rem)] w-full overflow-auto">
+        <table className="w-full min-w-[48rem] text-left text-sm">
           <caption className="sr-only">SOAR 차단 대응 이력 (최신순)</caption>
           <thead className="sticky top-0 bg-slate-800 text-xs uppercase tracking-wider text-slate-400">
             <tr>

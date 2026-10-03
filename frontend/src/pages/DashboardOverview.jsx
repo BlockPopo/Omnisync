@@ -18,7 +18,7 @@ function DashboardOverview() {
   const trafficTrend = Array.isArray(metrics?.traffic_trend) ? metrics.traffic_trend : undefined
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <PageHeader title="Dashboard Overview" description="수집 윈도우 전체의 위협 현황을 한눈에 봅니다." />
       <LiveDataGate isLoading={isLoading} error={error} hasData={logs.length > 0}>
         <MetricsCards
@@ -36,7 +36,7 @@ function DashboardOverview() {
             <MitreWidget logs={logs} />
             <RecentLogsTable logs={logs} />
           </div>
-          <aside className="xl:sticky xl:top-20">
+          <aside className="min-w-0 xl:sticky xl:top-20">
             <CriticalAlertsPanel alerts={alerts} burstThreshold={burstThreshold} onBlockIp={blockMaliciousIp} />
           </aside>
         </div>

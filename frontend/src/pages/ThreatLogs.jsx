@@ -59,7 +59,7 @@ function ThreatLogs() {
     : '현재 리플레이 시점 이전에 발생한 이벤트가 없습니다.'
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <PageHeader
         title="Threat Logs"
         description="수집 윈도우의 정규화 로그를 벤더·IP로 좁혀 보고, 리플레이로 공격 흐름을 재구성합니다."

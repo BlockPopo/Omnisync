@@ -94,7 +94,7 @@ function Toast({ toast, onDismiss }) {
       onMouseLeave={() => setIsHovered(false)}
       onFocus={() => setIsFocusWithin(true)}
       onBlur={handleBlur}
-      className={`pointer-events-auto relative w-80 animate-toast-in overflow-hidden rounded-md border border-l-[3px] border-slate-700 bg-slate-900/95 shadow-xl shadow-black/40 backdrop-blur transition-colors duration-200 hover:border-slate-600 ${variant.border}`}
+      className={`pointer-events-auto relative w-80 max-w-[calc(100vw-2rem)] animate-toast-in overflow-hidden rounded-md border border-l-[3px] border-slate-700 bg-slate-900/95 shadow-xl shadow-black/40 backdrop-blur transition-colors duration-200 hover:border-slate-600 ${variant.border}`}
     >
       <div className="flex items-start gap-3 px-4 py-3">
         <svg
@@ -134,7 +134,7 @@ function Toast({ toast, onDismiss }) {
 
 function ToastStack({ toasts, onDismiss }) {
   return (
-    <section aria-label="알림" className="pointer-events-none fixed bottom-6 right-6 z-40 flex flex-col gap-2">
+    <section aria-label="알림" className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col gap-2 sm:bottom-6 sm:right-6">
       {toasts.map((toast) => (
         <Toast key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}

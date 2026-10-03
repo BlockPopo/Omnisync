@@ -53,16 +53,16 @@ function MitreWidget({ logs }) {
   const eventCountsByTactic = useMemo(() => countEventsByTactic(logs), [logs])
 
   return (
-    <section className="rounded-lg border border-slate-700 bg-slate-800/50 p-5">
-      <header className="mb-4 flex items-baseline justify-between">
+    <section className="min-w-0 rounded-lg border border-slate-700 bg-slate-800/50 p-4 sm:p-5">
+      <header className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
           MITRE ATT&amp;CK Tactics Overview
         </h2>
-        <span className="text-xs text-slate-500">
+        <span className="whitespace-nowrap text-xs text-slate-500">
           {eventCountsByTactic.size} / {KILL_CHAIN_TACTICS.length} tactics active
         </span>
       </header>
-      <ol className="flex items-stretch gap-2 overflow-x-auto">
+      <ol className="flex items-stretch gap-2 overflow-x-auto pb-1">
         {KILL_CHAIN_TACTICS.map((tactic, index) => (
           <li key={tactic.id} className="flex flex-1 items-center gap-2">
             {index > 0 && <KillChainArrow />}

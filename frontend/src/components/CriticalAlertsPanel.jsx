@@ -45,18 +45,18 @@ const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
     : 'border-slate-700 bg-slate-800/40 opacity-50 grayscale hover:opacity-70'
 
   return (
-    <li className={`rounded-md border px-3 py-2.5 ${STATE_TRANSITION} ${cardStyle}`}>
-      <div className="flex items-center justify-between gap-2">
+    <li className={`min-w-0 rounded-md border px-3 py-2.5 ${STATE_TRANSITION} ${cardStyle}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         <Link
           to={`/logs?ip=${encodeURIComponent(alert.ip)}`}
           title={`${alert.ip} 관련 로그 상세 분석`}
-          className={`rounded font-mono text-sm font-semibold underline-offset-4 hover:underline ${STATE_TRANSITION} ${
+          className={`min-w-0 break-all rounded font-mono text-sm font-semibold underline-offset-4 hover:underline ${STATE_TRANSITION} ${
             isActive ? 'text-rose-300' : 'text-slate-300'
           }`}
         >
           {alert.ip}
         </Link>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <AlertStatusBadge isActive={isActive} />
           <span
             className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${STATE_TRANSITION} ${
@@ -67,12 +67,12 @@ const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
           </span>
         </div>
       </div>
-      <p className="mt-1 text-xs text-slate-400">{alert.vendors.join(' · ')}</p>
-      <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 font-mono text-[11px] text-slate-500">
-        <dt>first seen</dt>
-        <dd className="text-right">{formatReplayTime(alert.firstSeenAt)}</dd>
-        <dt>last seen</dt>
-        <dd className="text-right">{formatReplayTime(alert.lastSeenAt)}</dd>
+      <p className="mt-1 break-words text-xs text-slate-400">{alert.vendors.join(' · ')}</p>
+      <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 font-mono text-[11px] text-slate-500">
+        <dt className="whitespace-nowrap">first seen</dt>
+        <dd className="truncate text-right">{formatReplayTime(alert.firstSeenAt)}</dd>
+        <dt className="whitespace-nowrap">last seen</dt>
+        <dd className="truncate text-right">{formatReplayTime(alert.lastSeenAt)}</dd>
       </dl>
       <button
         type="button"
@@ -81,10 +81,10 @@ const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
         aria-label={`${alert.ip} 방화벽 차단`}
         aria-describedby={isActive ? undefined : inactiveReasonId}
         title={isActive ? undefined : INACTIVE_BLOCK_REASON}
-        className={`mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-md bg-rose-600/90 px-3 py-1.5 text-xs font-semibold text-white ${STATE_TRANSITION} hover:bg-rose-500 active:bg-rose-700 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400`}
+        className={`mt-2.5 flex w-full min-w-0 items-center justify-center gap-1.5 rounded-md bg-rose-600/90 px-3 py-1.5 text-xs font-semibold text-white ${STATE_TRANSITION} hover:bg-rose-500 active:bg-rose-700 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400`}
       >
         <BlockIcon />
-        방화벽 차단 (Block IP)
+        <span className="truncate">방화벽 차단 (Block IP)</span>
       </button>
       {!isActive && (
         <p id={inactiveReasonId} className="sr-only">
@@ -101,19 +101,19 @@ function CriticalAlertsPanel({ alerts, burstThreshold, onBlockIp }) {
   return (
     <section
       aria-labelledby="critical-alerts-title"
-      className="flex max-h-80 flex-col rounded-lg border border-slate-700 bg-slate-800/50 xl:max-h-[calc(100vh-10rem)]"
+      className="flex max-h-[28rem] min-w-0 flex-col rounded-lg border border-slate-700 bg-slate-800/50 lg:max-h-[calc(100vh-10rem)]"
     >
-      <header className="flex items-center justify-between border-b border-slate-700 px-4 py-3">
-        <div className="flex items-center gap-2">
+      <header className="flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className={`h-2 w-2 rounded-full transition-colors duration-300 ${activeCount > 0 ? 'animate-pulse bg-rose-500' : 'bg-slate-600'}`}
+            className={`h-2 w-2 shrink-0 rounded-full transition-colors duration-300 ${activeCount > 0 ? 'animate-pulse bg-rose-500' : 'bg-slate-600'}`}
           />
-          <h2 id="critical-alerts-title" className="text-sm font-semibold text-slate-200">
+          <h2 id="critical-alerts-title" className="truncate text-sm font-semibold text-slate-200">
             중요 알람 (Critical Alerts)
           </h2>
         </div>
-        <span className="font-mono text-xs text-slate-500">
+        <span className="shrink-0 font-mono text-xs text-slate-500">
           <span className={activeCount > 0 ? 'text-rose-400' : undefined}>{activeCount}</span> / {alerts.length}
         </span>
       </header>
@@ -121,7 +121,7 @@ function CriticalAlertsPanel({ alerts, burstThreshold, onBlockIp }) {
         동일 Source IP의 blocked/dropped {burstThreshold}건 이상 · 최근 윈도우에서 미관측 시 Inactive
       </p>
       {alerts.length > 0 ? (
-        <ul className="grid flex-1 content-start gap-2 overflow-y-auto p-3 sm:grid-cols-2 xl:grid-cols-1">
+        <ul className="relative grid min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-y-auto p-3">
           {alerts.map((alert) => (
             <AlertItem key={alert.ip} alert={alert} onBlockIp={onBlockIp} />
           ))}

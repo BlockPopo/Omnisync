@@ -23,7 +23,7 @@ function PauseIcon() {
 function ReplayTimeDisplay({ currentTime, isLive, onGoLive }) {
   if (isLive) {
     return (
-      <div className="flex shrink-0 items-center gap-2 rounded-md border border-rose-500/40 bg-slate-900 px-3 py-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2 rounded-md border border-rose-500/40 sm:ml-0 bg-slate-900 px-3 py-2">
         <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
         <div className="text-right">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-400">Live</p>
@@ -34,7 +34,7 @@ function ReplayTimeDisplay({ currentTime, isLive, onGoLive }) {
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
       <div className="rounded-md border border-cyan-500/30 bg-slate-900 px-3 py-2 text-right">
         <p className="text-[10px] uppercase tracking-wider text-slate-500">Replay Time</p>
         <p className="font-mono text-sm font-semibold text-cyan-300">{formatReplayTime(currentTime)}</p>
@@ -63,7 +63,7 @@ function TimelineReplay({
   totalCount,
 }) {
   return (
-    <section className="flex items-center gap-5 rounded-lg border border-slate-700 bg-slate-800/80 px-5 py-4">
+    <section className="flex min-w-0 flex-wrap items-center gap-4 rounded-lg border border-slate-700 bg-slate-800/80 px-4 py-4 sm:flex-nowrap sm:gap-5 sm:px-5">
       <button
         type="button"
         onClick={onTogglePlay}
@@ -73,10 +73,10 @@ function TimelineReplay({
         {isPlaying ? <PauseIcon /> : <PlayIcon />}
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold uppercase tracking-wider text-slate-400">Attack Replay</span>
-          <span className="text-slate-500">
+      <div className="order-last flex w-full min-w-0 flex-col gap-1.5 sm:order-none sm:w-auto sm:flex-1">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="truncate font-semibold uppercase tracking-wider text-slate-400">Attack Replay</span>
+          <span className="shrink-0 whitespace-nowrap text-slate-500">
             {replayedCount} / {totalCount} events
           </span>
         </div>
@@ -91,7 +91,7 @@ function TimelineReplay({
           aria-valuetext={isLive ? `실시간, ${formatReplayTime(currentTime)}` : formatReplayTime(currentTime)}
           className="w-full cursor-pointer accent-cyan-400"
         />
-        <div className="flex justify-between font-mono text-[11px] text-slate-500">
+        <div className="flex justify-between gap-2 font-mono text-[11px] text-slate-500">
           <span>{formatReplayTime(timeRange.start)}</span>
           <span>{formatReplayTime(timeRange.end)}</span>
         </div>

@@ -36,16 +36,18 @@ function SoarHistory() {
   const { history, isLoading, error } = useResponseHistory(responseRevision)
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <PageHeader
         title="SOAR Playbooks"
         description="대응 대기 중인 중요 알람을 처리하고, 실행된 차단 플레이북 이력을 감사합니다."
       />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-20">
+        <aside className="min-w-0 lg:sticky lg:top-20">
           <CriticalAlertsPanel alerts={alerts} burstThreshold={burstThreshold} onBlockIp={blockMaliciousIp} />
         </aside>
-        <ResponseHistoryTable history={history} isLoading={isLoading} error={error} />
+        <div className="min-w-0">
+          <ResponseHistoryTable history={history} isLoading={isLoading} error={error} />
+        </div>
       </div>
     </div>
   )
