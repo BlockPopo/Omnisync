@@ -4,8 +4,14 @@ import MetricsCards from './components/MetricsCards.jsx'
 import MitreWidget from './components/MitreWidget.jsx'
 import TimelineReplay from './components/TimelineReplay.jsx'
 import ToastStack from './components/ToastStack.jsx'
+import TrafficChart from './components/TrafficChart.jsx'
 import { formatReplayTime, getReplayTimeRange, isLoggedBefore } from './utils/replayTime.js'
-import { detectBurstSources, mergeCriticalAlerts } from './utils/threatDetection.js'
+import {
+  collectMaliciousSourceIps,
+  detectBurstSources,
+  mergeCriticalAlerts,
+  withAlertActivity,
+} from './utils/threatDetection.js'
 
 const LOGS_API_URL = 'http://127.0.0.1:8000/api/logs'
 const BLOCK_IP_API_URL = 'http://127.0.0.1:8000/api/response/block-ip'
@@ -316,6 +322,11 @@ function App() {
   const alertedIpsRef = useRef(new Set())
   const resolvedIpsRef = useRef(new Set())
 
+  const alertsWithActivity = useMemo(
+    () => withAlertActivity(criticalAlerts, collectMaliciousSourceIps(logs)),
+    [criticalAlerts, logs],
+  )
+
   const replayTimeRange = useMemo(() => getReplayTimeRange(logs), [logs])
   const isLive = currentReplayTime === null
   const effectiveReplayTime = currentReplayTime ?? replayTimeRange?.end ?? Number.POSITIVE_INFINITY
@@ -457,9 +468,10 @@ function App() {
     return (
       <div className="flex flex-1 flex-col gap-6">
         <MetricsCards metrics={metrics} />
+        <TrafficChart trend={metrics?.traffic_trend} />
         <div className="grid flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <aside className="xl:sticky xl:top-8 xl:col-start-2 xl:row-start-1">
-            <CriticalAlertsPanel alerts={criticalAlerts} onBlockIp={blockMaliciousIp} />
+            <CriticalAlertsPanel alerts={alertsWithActivity} onBlockIp={blockMaliciousIp} />
           </aside>
           <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-1">
             <MitreWidget logs={replayedLogs} />

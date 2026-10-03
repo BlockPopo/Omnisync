@@ -20,7 +20,7 @@ import re
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterator
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -35,6 +35,7 @@ NOT_AVAILABLE = "N/A"
 FRONTEND_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 BLOCKED_ACTIONS = frozenset({"blocked", "dropped"})
 ALERT_BURST_THRESHOLD = 5
+TRAFFIC_TREND_SECONDS = 60
 
 logger = logging.getLogger("omnisync")
 
@@ -231,7 +232,35 @@ def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str]) -> d
         "total_events": len(events),
         "blocked_threats": len(blocked_events),
         "active_alerts": active_alerts,
+        "traffic_trend": compute_traffic_trend(events),
     }
+
+
+def compute_traffic_trend(events: list[dict], window_seconds: int = TRAFFIC_TREND_SECONDS) -> list[dict]:
+    """Per-second total/blocked counts for the last `window_seconds` complete seconds (zero-filled)."""
+    window_end = datetime.now().astimezone().replace(microsecond=0) - timedelta(seconds=1)
+    window_start = window_end - timedelta(seconds=window_seconds - 1)
+
+    totals: Counter[datetime] = Counter()
+    blocked: Counter[datetime] = Counter()
+    for event in events:
+        try:
+            event_second = datetime.fromisoformat(event["Timestamp"]).replace(microsecond=0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if event_second.tzinfo is None:
+            event_second = event_second.astimezone()
+        if not window_start <= event_second <= window_end:
+            continue
+        totals[event_second] += 1
+        if event.get("Action") in BLOCKED_ACTIONS:
+            blocked[event_second] += 1
+
+    trend = []
+    for offset in range(window_seconds):
+        second = window_start + timedelta(seconds=offset)
+        trend.append({"time": second.strftime("%H:%M:%S"), "total": totals[second], "blocked": blocked[second]})
+    return trend
 
 
 class BlockIpRequest(BaseModel):

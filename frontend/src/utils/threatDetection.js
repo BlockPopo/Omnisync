@@ -31,6 +31,22 @@ export function detectBurstSources(logs, threshold = BURST_THRESHOLD) {
     .map((stats) => ({ ...stats, vendors: [...stats.vendors] }))
 }
 
+export function collectMaliciousSourceIps(logs) {
+  const maliciousIps = new Set()
+  for (const log of logs) {
+    if (BURST_ACTIONS.has(log.Action) && log.Source_IP && log.Source_IP !== UNKNOWN_IP) {
+      maliciousIps.add(log.Source_IP)
+    }
+  }
+  return maliciousIps
+}
+
+export function withAlertActivity(alerts, maliciousIps) {
+  return alerts
+    .map((alert) => ({ ...alert, isActive: maliciousIps.has(alert.ip) }))
+    .sort((a, b) => Number(b.isActive) - Number(a.isActive) || b.lastSeenAt - a.lastSeenAt)
+}
+
 export function mergeCriticalAlerts(existingAlerts, bursts) {
   const alertsByIp = new Map(existingAlerts.map((alert) => [alert.ip, alert]))
 
