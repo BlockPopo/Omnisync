@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import CriticalAlertsPanel from './components/CriticalAlertsPanel.jsx'
 import MitreWidget from './components/MitreWidget.jsx'
 import TimelineReplay from './components/TimelineReplay.jsx'
-import { getReplayTimeRange, isLoggedBefore } from './utils/replayTime.js'
+import ToastStack from './components/ToastStack.jsx'
+import { formatReplayTime, getReplayTimeRange, isLoggedBefore } from './utils/replayTime.js'
+import { detectBurstSources, mergeCriticalAlerts } from './utils/threatDetection.js'
 
 const LOGS_API_URL = 'http://127.0.0.1:8000/api/logs'
+const POLL_INTERVAL_MS = 2000
+const MAX_VISIBLE_TOASTS = 4
 
 const TABLE_COLUMNS = ['Event ID', 'Timestamp', 'Vendor', 'Source IP', 'Action', 'Details', 'Analysis']
 
-const THREAT_ACTIONS = new Set(['blocked', 'dropped', 'denied'])
-const SAFE_ACTIONS = new Set(['allowed', 'accepted', 'passed'])
+const THREAT_ACTIONS = new Set(['blocked', 'dropped', 'denied', 'quarantined'])
+const SAFE_ACTIONS = new Set(['allowed', 'accepted', 'passed', 'delivered'])
 
 const PAYLOAD_FIELDS_BY_VENDOR = {
   Apache: ['uri'],
@@ -218,10 +223,12 @@ function PayloadModal({ payload, onClose }) {
 }
 
 function LogTable({ logs, onAnalyze }) {
+  const newestFirstLogs = useMemo(() => [...logs].reverse(), [logs])
+
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-700">
+    <div className="max-h-[32rem] overflow-auto rounded-lg border border-slate-700">
       <table className="w-full text-left text-sm">
-        <thead className="bg-slate-800 text-xs uppercase tracking-wider text-slate-400">
+        <thead className="sticky top-0 z-10 bg-slate-800 text-xs uppercase tracking-wider text-slate-400">
           <tr>
             {TABLE_COLUMNS.map((column) => (
               <th key={column} className="border-b border-slate-700 px-4 py-3 font-semibold">
@@ -238,7 +245,7 @@ function LogTable({ logs, onAnalyze }) {
               </td>
             </tr>
           )}
-          {logs.map((log) => (
+          {newestFirstLogs.map((log) => (
             <tr key={log.Event_ID} className="transition-colors hover:bg-slate-800/50">
               <td className="whitespace-nowrap px-4 py-3 font-mono text-cyan-300">{log.Event_ID}</td>
               <td className="whitespace-nowrap px-4 py-3 font-mono">{log.Timestamp}</td>
@@ -275,30 +282,55 @@ function StatusMessage({ children, tone = 'text-slate-400' }) {
   )
 }
 
+function SyncStatus({ lastSyncedAt, error }) {
+  if (error) {
+    return (
+      <span className="flex items-center gap-2 text-xs text-rose-400">
+        <span className="h-2 w-2 rounded-full bg-rose-500" />
+        연결 끊김 · 재시도 중 ({error})
+      </span>
+    )
+  }
+
+  return (
+    <span className="flex items-center gap-2 text-xs text-slate-500">
+      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+      {lastSyncedAt ? `실시간 동기화 · ${formatReplayTime(lastSyncedAt)}` : '연결 중...'}
+    </span>
+  )
+}
+
 function App() {
   const [logs, setLogs] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [lastSyncedAt, setLastSyncedAt] = useState(null)
   const [selectedPayload, setSelectedPayload] = useState(null)
   const [currentReplayTime, setCurrentReplayTime] = useState(null)
   const [isReplaying, setIsReplaying] = useState(false)
+  const [criticalAlerts, setCriticalAlerts] = useState([])
+  const [toasts, setToasts] = useState([])
+  const alertedIpsRef = useRef(new Set())
 
   const replayTimeRange = useMemo(() => getReplayTimeRange(logs), [logs])
+  const isLive = currentReplayTime === null
   const effectiveReplayTime = currentReplayTime ?? replayTimeRange?.end ?? Number.POSITIVE_INFINITY
   const replayedLogs = useMemo(
-    () => logs.filter((log) => isLoggedBefore(log, effectiveReplayTime)),
-    [logs, effectiveReplayTime],
+    () => (isLive ? logs : logs.filter((log) => isLoggedBefore(log, effectiveReplayTime))),
+    [logs, isLive, effectiveReplayTime],
   )
-
-  const isReplayFinished = !replayTimeRange || effectiveReplayTime >= replayTimeRange.end
-  const isPlaybackActive = isReplaying && !isReplayFinished
+  const isPlaybackActive = isReplaying && !isLive
 
   useEffect(() => {
     if (!isPlaybackActive) return
     const { start, end } = replayTimeRange
     const stepMs = Math.max((end - start) / (REPLAY_FULL_DURATION_MS / REPLAY_TICK_MS), 1)
     const timer = setInterval(() => {
-      setCurrentReplayTime((previousTime) => Math.min((previousTime ?? start) + stepMs, end))
+      setCurrentReplayTime((previousTime) => {
+        if (previousTime === null) return null
+        const nextTime = previousTime + stepMs
+        return nextTime >= end ? null : nextTime
+      })
     }, REPLAY_TICK_MS)
     return () => clearInterval(timer)
   }, [isPlaybackActive, replayTimeRange])
@@ -309,42 +341,76 @@ function App() {
       setIsReplaying(false)
       return
     }
-    if (isReplayFinished) setCurrentReplayTime(replayTimeRange.start)
+    if (isLive) setCurrentReplayTime(replayTimeRange.start)
     setIsReplaying(true)
   }
 
   const seekReplay = (replayTime) => {
     if (!isPlaybackActive) setIsReplaying(false)
-    setCurrentReplayTime(replayTime)
+    setCurrentReplayTime(replayTimeRange && replayTime >= replayTimeRange.end ? null : replayTime)
+  }
+
+  const goLive = () => {
+    setIsReplaying(false)
+    setCurrentReplayTime(null)
   }
 
   const openPayloadModal = (log) => setSelectedPayload(extractSuspiciousPayload(log))
   const closePayloadModal = useCallback(() => setSelectedPayload(null), [])
+  const dismissToast = useCallback((toastId) => {
+    setToasts((currentToasts) => currentToasts.filter((toast) => toast.id !== toastId))
+  }, [])
+
+  const registerCriticalAlerts = useCallback((latestLogs) => {
+    const bursts = detectBurstSources(latestLogs)
+    if (bursts.length === 0) return
+
+    const detectedAt = Date.now()
+    const newlyDetected = bursts.filter((burst) => !alertedIpsRef.current.has(burst.ip))
+    newlyDetected.forEach((burst) => alertedIpsRef.current.add(burst.ip))
+
+    setCriticalAlerts((existingAlerts) => mergeCriticalAlerts(existingAlerts, bursts))
+    if (newlyDetected.length > 0) {
+      const newToasts = newlyDetected.map((burst) => ({ id: `${burst.ip}-${detectedAt}`, ip: burst.ip, count: burst.count }))
+      setToasts((currentToasts) => [...currentToasts, ...newToasts].slice(-MAX_VISIBLE_TOASTS))
+    }
+  }, [])
 
   useEffect(() => {
-    const controller = new AbortController()
+    let inFlightController = null
 
-    const fetchLogs = async () => {
+    const pollLogs = async () => {
+      if (inFlightController) return
+      const controller = new AbortController()
+      inFlightController = controller
       try {
         const response = await fetch(LOGS_API_URL, { signal: controller.signal })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        setLogs(await response.json())
+        const latestLogs = await response.json()
+        setLogs(latestLogs)
         setError(null)
+        setLastSyncedAt(Date.now())
+        registerCriticalAlerts(latestLogs)
       } catch (fetchError) {
         if (fetchError.name === 'AbortError') return
         setError(fetchError.message)
       } finally {
+        if (inFlightController === controller) inFlightController = null
         if (!controller.signal.aborted) setIsLoading(false)
       }
     }
 
-    fetchLogs()
-    return () => controller.abort()
-  }, [])
+    pollLogs()
+    const timer = setInterval(pollLogs, POLL_INTERVAL_MS)
+    return () => {
+      clearInterval(timer)
+      inFlightController?.abort()
+    }
+  }, [registerCriticalAlerts])
 
   const renderContent = () => {
     if (isLoading) return <StatusMessage>위협 데이터를 동기화 중입니다...</StatusMessage>
-    if (error) {
+    if (error && logs.length === 0) {
       return (
         <StatusMessage tone="text-rose-400">
           로그 데이터를 불러오지 못했습니다: {error}
@@ -353,30 +419,38 @@ function App() {
     }
     if (logs.length === 0) return <StatusMessage>수집된 이벤트가 없습니다.</StatusMessage>
     return (
-      <>
-        <MitreWidget logs={replayedLogs} />
-        <LogTable logs={replayedLogs} onAnalyze={openPayloadModal} />
-        {replayTimeRange && (
-          <TimelineReplay
-            timeRange={replayTimeRange}
-            currentTime={effectiveReplayTime}
-            isPlaying={isPlaybackActive}
-            onTogglePlay={toggleReplay}
-            onSeek={seekReplay}
-            replayedCount={replayedLogs.length}
-            totalCount={logs.length}
-          />
-        )}
-      </>
+      <div className="grid flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <aside className="xl:sticky xl:top-8 xl:col-start-2 xl:row-start-1">
+          <CriticalAlertsPanel alerts={criticalAlerts} />
+        </aside>
+        <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-1">
+          <MitreWidget logs={replayedLogs} />
+          <LogTable logs={replayedLogs} onAnalyze={openPayloadModal} />
+          {replayTimeRange && (
+            <TimelineReplay
+              timeRange={replayTimeRange}
+              currentTime={effectiveReplayTime}
+              isPlaying={isPlaybackActive}
+              isLive={isLive}
+              onTogglePlay={toggleReplay}
+              onSeek={seekReplay}
+              onGoLive={goLive}
+              replayedCount={replayedLogs.length}
+              totalCount={logs.length}
+            />
+          )}
+        </div>
+      </div>
     )
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-900 text-slate-300 [color-scheme:dark]">
-      <header className="border-b border-slate-800 px-8 py-5">
+      <header className="flex items-center justify-between border-b border-slate-800 px-8 py-5">
         <h1 className="text-2xl font-bold text-cyan-400">OmniSync: Next-Gen SOC Dashboard</h1>
+        <SyncStatus lastSyncedAt={lastSyncedAt} error={error} />
       </header>
-      <main className="flex flex-1 flex-col gap-6 p-8">{renderContent()}</main>
+      <main className="flex flex-1 flex-col p-8">{renderContent()}</main>
       {selectedPayload && (
         <PayloadModal
           key={selectedPayload.eventId}
@@ -384,6 +458,7 @@ function App() {
           onClose={closePayloadModal}
         />
       )}
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   )
 }

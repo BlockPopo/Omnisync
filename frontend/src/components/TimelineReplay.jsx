@@ -19,7 +19,47 @@ function PauseIcon() {
   )
 }
 
-function TimelineReplay({ timeRange, currentTime, isPlaying, onTogglePlay, onSeek, replayedCount, totalCount }) {
+function ReplayTimeDisplay({ currentTime, isLive, onGoLive }) {
+  if (isLive) {
+    return (
+      <div className="flex shrink-0 items-center gap-2 rounded-md border border-rose-500/40 bg-slate-900 px-3 py-2">
+        <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
+        <div className="text-right">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-400">Live</p>
+          <p className="font-mono text-sm font-semibold text-cyan-300">{formatReplayTime(currentTime)}</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <div className="rounded-md border border-cyan-500/30 bg-slate-900 px-3 py-2 text-right">
+        <p className="text-[10px] uppercase tracking-wider text-slate-500">Replay Time</p>
+        <p className="font-mono text-sm font-semibold text-cyan-300">{formatReplayTime(currentTime)}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onGoLive}
+        className="rounded-md border border-slate-600 px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-colors hover:border-rose-500/50 hover:text-rose-400"
+      >
+        Live
+      </button>
+    </div>
+  )
+}
+
+function TimelineReplay({
+  timeRange,
+  currentTime,
+  isPlaying,
+  isLive,
+  onTogglePlay,
+  onSeek,
+  onGoLive,
+  replayedCount,
+  totalCount,
+}) {
   return (
     <section className="flex items-center gap-5 rounded-lg border border-slate-700 bg-slate-800/80 px-5 py-4">
       <button
@@ -54,10 +94,7 @@ function TimelineReplay({ timeRange, currentTime, isPlaying, onTogglePlay, onSee
         </div>
       </div>
 
-      <div className="shrink-0 rounded-md border border-cyan-500/30 bg-slate-900 px-3 py-2 text-right">
-        <p className="text-[10px] uppercase tracking-wider text-slate-500">Replay Time</p>
-        <p className="font-mono text-sm font-semibold text-cyan-300">{formatReplayTime(currentTime)}</p>
-      </div>
+      <ReplayTimeDisplay currentTime={currentTime} isLive={isLive} onGoLive={onGoLive} />
     </section>
   )
 }
