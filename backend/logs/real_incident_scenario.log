@@ -1,0 +1,12 @@
+# OmniSync incident scenario (temporary test data - replace with real incident logs)
+# Blank lines and lines starting with '#' are skipped by incident_shipper.py
+2026-09-28 02:13:05 MS-Exchange: Subject="Password Expired", Sender="it-support@micr0soft-login.com", Status="Dropped"
+2026-09-28 02:13:41 MS-Exchange: Subject="Invoice Overdue - Action Required", Sender="billing@paypa1-secure.net", Status="Delivered"
+198.51.100.23 - - [28/Sep/2026:02:14:11 +0900] "GET /.env HTTP/1.1" 404
+203.0.113.66 - - [28/Sep/2026:02:15:02 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+date=2026-09-28 time=02:15:04 devname="FortiGate" srcip=203.0.113.66 action=blocked
+203.0.113.66 - - [28/Sep/2026:02:15:07 +0900] "POST /wp-login.php HTTP/1.1" 401
+date=2026-09-28 time=02:15:09 devname="FortiGate" srcip=203.0.113.66 action=blocked
+203.0.113.66 - - [28/Sep/2026:02:15:12 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+date=2026-09-28 time=02:15:15 devname="FortiGate" srcip=203.0.113.66 action=blocked
+date=2026-09-28 time=02:16:30 devname="FortiGate" srcip=10.20.30.40 action=allowed

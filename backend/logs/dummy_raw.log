@@ -33268,3 +33268,582 @@ date=2026-10-04 time=05:02:41 devname="FortiGate" srcip=192.168.1.100 action=blo
 date=2026-10-04 time=05:02:42 devname="FortiGate" srcip=21.118.198.50 action=allowed
 87.71.82.12 - - [04/Oct/2026:05:02:42 +0900] "GET /api/v1/health HTTP/1.1" 200
 date=2026-10-04 time=05:02:42 devname="FortiGate" srcip=37.171.196.38 action=allowed
+2026-10-04 05:02:43 MS-Exchange: Subject="Invoice #4821", Sender="user14@gmail.com", Status="Delivered"
+178.42.5.154 - - [04/Oct/2026:05:02:43 +0900] "GET /api/v1/health HTTP/1.1" 200
+2026-10-04 05:02:43 MS-Exchange: Subject="Meeting Notes", Sender="user9@partner.co.kr", Status="Delivered"
+2026-10-04 05:02:43 MS-Exchange: Subject="Password Expired", Sender="it-support@micr0soft-login.com", Status="Dropped"
+30.64.40.242 - - [04/Oct/2026:05:02:43 +0900] "GET /api/v1/health HTTP/1.1" 200
+200.239.90.1 - - [04/Oct/2026:05:02:43 +0900] "GET /index.html HTTP/1.1" 404
+188.42.239.254 - - [04/Oct/2026:05:02:44 +0900] "GET /products HTTP/1.1" 200
+79.185.238.36 - - [04/Oct/2026:05:02:44 +0900] "GET / HTTP/1.1" 200
+2026-10-04 05:02:44 MS-Exchange: Subject="Meeting Notes", Sender="user2@gmail.com", Status="Delivered"
+date=2026-10-04 time=05:02:45 devname="FortiGate" srcip=177.161.68.245 action=allowed
+2026-10-04 05:02:45 MS-Exchange: Subject="Invoice #4821", Sender="user56@vendor.com", Status="Delivered"
+2026-10-04 05:02:45 MS-Exchange: Subject="Urgent", Sender="malware@attacker.com", Status="Dropped"
+64.65.129.158 - - [04/Oct/2026:05:02:46 +0900] "GET /index.html HTTP/1.1" 200
+218.94.201.251 - - [04/Oct/2026:05:02:46 +0900] "GET /static/app.js HTTP/1.1" 200
+date=2026-10-04 time=05:02:46 devname="FortiGate" srcip=211.86.72.121 action=allowed
+2026-10-04 05:02:46 MS-Exchange: Subject="Lunch?", Sender="user93@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:02:47 devname="FortiGate" srcip=45.155.205.233 action=blocked
+45.155.205.233 - - [04/Oct/2026:05:02:47 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+date=2026-10-04 time=05:02:47 devname="FortiGate" srcip=158.80.172.183 action=allowed
+45.155.205.233 - - [04/Oct/2026:05:02:47 +0900] "GET /wp-login.php HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:02:47 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+date=2026-10-04 time=05:02:48 devname="FortiGate" srcip=222.186.15.101 action=blocked
+45.155.205.233 - - [04/Oct/2026:05:02:48 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:02:48 +0900] "GET /admin/config.php HTTP/1.1" 403
+date=2026-10-04 time=05:02:48 devname="FortiGate" srcip=45.155.205.233 action=blocked
+date=2026-10-04 time=05:02:48 devname="FortiGate" srcip=222.186.15.101 action=blocked
+date=2026-10-04 time=05:02:48 devname="FortiGate" srcip=45.155.205.233 action=blocked
+222.186.15.101 - - [04/Oct/2026:05:02:49 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:02:49 +0900] "GET /admin/config.php HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:02:49 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:02:49 +0900] "GET /wp-login.php HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:49 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:50 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:50 +0900] "GET /wp-login.php HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:50 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+date=2026-10-04 time=05:02:50 devname="FortiGate" srcip=45.155.205.233 action=blocked
+45.155.205.233 - - [04/Oct/2026:05:02:50 +0900] "GET /admin/config.php HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:02:50 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:51 +0900] "GET /wp-login.php HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:51 +0900] "GET /wp-login.php HTTP/1.1" 403
+date=2026-10-04 time=05:02:51 devname="FortiGate" srcip=222.186.15.101 action=blocked
+date=2026-10-04 time=05:02:52 devname="FortiGate" srcip=222.186.15.101 action=blocked
+185.220.101.45 - - [04/Oct/2026:05:02:52 +0900] "GET /wp-login.php HTTP/1.1" 403
+date=2026-10-04 time=05:02:52 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:02:52 devname="FortiGate" srcip=222.186.15.101 action=blocked
+222.186.15.101 - - [04/Oct/2026:05:02:52 +0900] "GET /.env HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:52 +0900] "GET /wp-login.php HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:53 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:53 +0900] "GET /admin/config.php HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:02:53 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+date=2026-10-04 time=05:02:54 devname="FortiGate" srcip=99.199.94.60 action=allowed
+2026-10-04 05:02:54 MS-Exchange: Subject="Invoice #4821", Sender="user99@vendor.com", Status="Delivered"
+2026-10-04 05:02:54 MS-Exchange: Subject="Meeting Notes", Sender="user96@omnisync.io", Status="Delivered"
+116.85.223.146 - - [04/Oct/2026:05:02:55 +0900] "GET /api/v1/health HTTP/1.1" 200
+59.134.12.116 - - [04/Oct/2026:05:02:55 +0900] "GET / HTTP/1.1" 200
+date=2026-10-04 time=05:02:55 devname="FortiGate" srcip=56.254.88.95 action=allowed
+date=2026-10-04 time=05:02:55 devname="FortiGate" srcip=212.211.26.110 action=allowed
+date=2026-10-04 time=05:02:55 devname="FortiGate" srcip=89.96.72.192 action=allowed
+date=2026-10-04 time=05:02:55 devname="FortiGate" srcip=17.66.52.35 action=allowed
+date=2026-10-04 time=05:02:55 devname="FortiGate" srcip=25.130.156.98 action=allowed
+date=2026-10-04 time=05:02:56 devname="FortiGate" srcip=113.211.224.22 action=allowed
+2026-10-04 05:02:56 MS-Exchange: Subject="Meeting Notes", Sender="user95@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:02:56 devname="FortiGate" srcip=27.248.71.53 action=allowed
+2026-10-04 05:02:57 MS-Exchange: Subject="Weekly Report", Sender="user51@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:02:57 devname="FortiGate" srcip=56.60.63.229 action=allowed
+date=2026-10-04 time=05:02:57 devname="FortiGate" srcip=166.101.44.62 action=allowed
+2026-10-04 05:02:57 MS-Exchange: Subject="Lunch?", Sender="user15@partner.co.kr", Status="Delivered"
+2026-10-04 05:02:57 MS-Exchange: Subject="Meeting Notes", Sender="user23@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:02:58 devname="FortiGate" srcip=155.181.84.152 action=blocked
+date=2026-10-04 time=05:02:58 devname="FortiGate" srcip=62.161.43.218 action=allowed
+date=2026-10-04 time=05:02:58 devname="FortiGate" srcip=190.208.205.95 action=allowed
+2026-10-04 05:02:58 MS-Exchange: Subject="Meeting Notes", Sender="user45@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:02:58 devname="FortiGate" srcip=61.236.151.214 action=allowed
+2026-10-04 05:02:58 MS-Exchange: Subject="Meeting Notes", Sender="user64@partner.co.kr", Status="Delivered"
+222.186.15.101 - - [04/Oct/2026:05:02:59 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+date=2026-10-04 time=05:02:59 devname="FortiGate" srcip=220.91.33.243 action=allowed
+date=2026-10-04 time=05:02:59 devname="FortiGate" srcip=222.186.15.101 action=blocked
+date=2026-10-04 time=05:02:59 devname="FortiGate" srcip=222.186.15.101 action=blocked
+date=2026-10-04 time=05:02:59 devname="FortiGate" srcip=15.156.145.162 action=blocked
+222.186.15.101 - - [04/Oct/2026:05:03:00 +0900] "GET /.env HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:03:00 +0900] "GET /wp-login.php HTTP/1.1" 403
+date=2026-10-04 time=05:03:00 devname="FortiGate" srcip=222.186.15.101 action=blocked
+date=2026-10-04 time=05:03:00 devname="FortiGate" srcip=65.215.77.131 action=allowed
+158.60.63.233 - - [04/Oct/2026:05:03:01 +0900] "GET /api/v1/health HTTP/1.1" 200
+161.105.171.247 - - [04/Oct/2026:05:03:01 +0900] "GET /index.html HTTP/1.1" 200
+2026-10-04 05:03:01 MS-Exchange: Subject="Meeting Notes", Sender="user83@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:01 devname="FortiGate" srcip=222.186.15.101 action=blocked
+222.186.15.101 - - [04/Oct/2026:05:03:01 +0900] "GET /wp-login.php HTTP/1.1" 403
+175.33.130.222 - - [04/Oct/2026:05:03:01 +0900] "GET /static/app.js HTTP/1.1" 200
+date=2026-10-04 time=05:03:01 devname="FortiGate" srcip=222.186.15.101 action=blocked
+222.186.15.101 - - [04/Oct/2026:05:03:02 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:03:02 +0900] "GET /wp-login.php HTTP/1.1" 403
+2026-10-04 05:03:02 MS-Exchange: Subject="Password Expired", Sender="malware@attacker.com", Status="Dropped"
+2026-10-04 05:03:02 MS-Exchange: Subject="Project Update", Sender="user67@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:02 devname="FortiGate" srcip=222.186.15.101 action=blocked
+date=2026-10-04 time=05:03:02 devname="FortiGate" srcip=51.177.106.87 action=allowed
+222.186.15.101 - - [04/Oct/2026:05:03:03 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+date=2026-10-04 time=05:03:03 devname="FortiGate" srcip=61.177.172.140 action=blocked
+222.186.15.101 - - [04/Oct/2026:05:03:03 +0900] "GET /wp-login.php HTTP/1.1" 403
+61.177.172.140 - - [04/Oct/2026:05:03:03 +0900] "GET /.env HTTP/1.1" 403
+61.177.172.140 - - [04/Oct/2026:05:03:04 +0900] "GET /.env HTTP/1.1" 403
+222.186.15.101 - - [04/Oct/2026:05:03:04 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+date=2026-10-04 time=05:03:04 devname="FortiGate" srcip=61.177.172.140 action=blocked
+date=2026-10-04 time=05:03:04 devname="FortiGate" srcip=222.186.15.101 action=blocked
+date=2026-10-04 time=05:03:04 devname="FortiGate" srcip=61.177.172.140 action=blocked
+61.177.172.140 - - [04/Oct/2026:05:03:05 +0900] "GET /admin/config.php HTTP/1.1" 403
+date=2026-10-04 time=05:03:05 devname="FortiGate" srcip=200.165.221.130 action=allowed
+61.177.172.140 - - [04/Oct/2026:05:03:05 +0900] "GET /wp-login.php HTTP/1.1" 403
+2026-10-04 05:03:06 MS-Exchange: Subject="Project Update", Sender="user68@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:03:06 devname="FortiGate" srcip=61.177.172.140 action=blocked
+date=2026-10-04 time=05:03:06 devname="FortiGate" srcip=61.177.172.140 action=blocked
+61.177.172.140 - - [04/Oct/2026:05:03:06 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+date=2026-10-04 time=05:03:06 devname="FortiGate" srcip=129.195.218.134 action=allowed
+date=2026-10-04 time=05:03:07 devname="FortiGate" srcip=61.177.172.140 action=blocked
+date=2026-10-04 time=05:03:07 devname="FortiGate" srcip=61.177.172.140 action=blocked
+date=2026-10-04 time=05:03:07 devname="FortiGate" srcip=61.177.172.140 action=blocked
+date=2026-10-04 time=05:03:08 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:03:08 devname="FortiGate" srcip=19.34.40.184 action=blocked
+44.184.241.5 - - [04/Oct/2026:05:03:08 +0900] "GET /index.html HTTP/1.1" 200
+101.137.98.190 - - [04/Oct/2026:05:03:08 +0900] "GET / HTTP/1.1" 200
+date=2026-10-04 time=05:03:08 devname="FortiGate" srcip=185.220.101.45 action=blocked
+79.189.194.216 - - [04/Oct/2026:05:03:08 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:03:09 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:03:09 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:03:09 devname="FortiGate" srcip=143.246.212.138 action=allowed
+2026-10-04 05:03:09 MS-Exchange: Subject="Invoice #4821", Sender="user18@gmail.com", Status="Delivered"
+162.134.159.177 - - [04/Oct/2026:05:03:10 +0900] "GET / HTTP/1.1" 200
+date=2026-10-04 time=05:03:10 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:03:10 devname="FortiGate" srcip=185.220.101.45 action=blocked
+2026-10-04 05:03:10 MS-Exchange: Subject="Weekly Report", Sender="user63@partner.co.kr", Status="Delivered"
+182.204.145.12 - - [04/Oct/2026:05:03:10 +0900] "GET /api/v1/health HTTP/1.1" 200
+date=2026-10-04 time=05:03:10 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:03:11 devname="FortiGate" srcip=185.220.101.45 action=blocked
+185.220.101.45 - - [04/Oct/2026:05:03:11 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+185.220.101.45 - - [04/Oct/2026:05:03:11 +0900] "GET /admin/config.php HTTP/1.1" 403
+218.234.213.186 - - [04/Oct/2026:05:03:11 +0900] "GET /static/app.js HTTP/1.1" 200
+2026-10-04 05:03:12 MS-Exchange: Subject="Meeting Notes", Sender="user54@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:12 devname="FortiGate" srcip=91.142.211.200 action=allowed
+2026-10-04 05:03:12 MS-Exchange: Subject="Weekly Report", Sender="user27@vendor.com", Status="Delivered"
+2026-10-04 05:03:12 MS-Exchange: Subject="Lunch?", Sender="user38@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:03:13 devname="FortiGate" srcip=178.209.21.3 action=blocked
+115.190.74.250 - - [04/Oct/2026:05:03:13 +0900] "GET / HTTP/1.1" 200
+2026-10-04 05:03:13 MS-Exchange: Subject="Weekly Report", Sender="user2@gmail.com", Status="Delivered"
+date=2026-10-04 time=05:03:13 devname="FortiGate" srcip=178.8.245.35 action=blocked
+2026-10-04 05:03:13 MS-Exchange: Subject="Project Update", Sender="user37@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:03:14 devname="FortiGate" srcip=193.30.168.92 action=allowed
+2026-10-04 05:03:14 MS-Exchange: Subject="Project Update", Sender="user89@omnisync.io", Status="Delivered"
+2026-10-04 05:03:14 MS-Exchange: Subject="Lunch?", Sender="user96@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:03:14 devname="FortiGate" srcip=223.252.215.55 action=allowed
+2026-10-04 05:03:15 MS-Exchange: Subject="Weekly Report", Sender="user75@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:15 devname="FortiGate" srcip=175.112.164.122 action=allowed
+97.229.51.225 - - [04/Oct/2026:05:03:15 +0900] "GET /static/app.js HTTP/1.1" 404
+2026-10-04 05:03:16 MS-Exchange: Subject="Lunch?", Sender="user10@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:16 devname="FortiGate" srcip=71.155.118.179 action=allowed
+159.249.148.253 - - [04/Oct/2026:05:03:16 +0900] "GET /login HTTP/1.1" 200
+193.0.182.77 - - [04/Oct/2026:05:03:16 +0900] "GET /static/app.js HTTP/1.1" 200
+date=2026-10-04 time=05:03:17 devname="FortiGate" srcip=189.251.48.203 action=allowed
+81.215.250.146 - - [04/Oct/2026:05:03:17 +0900] "GET /login HTTP/1.1" 200
+2026-10-04 05:03:17 MS-Exchange: Subject="Invoice #4821", Sender="user25@partner.co.kr", Status="Delivered"
+188.12.194.71 - - [04/Oct/2026:05:03:17 +0900] "GET /api/v1/health HTTP/1.1" 200
+2026-10-04 05:03:17 MS-Exchange: Subject="Lunch?", Sender="user84@partner.co.kr", Status="Delivered"
+2026-10-04 05:03:17 MS-Exchange: Subject="Invoice #4821", Sender="user91@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:03:17 devname="FortiGate" srcip=185.107.33.234 action=allowed
+162.112.10.227 - - [04/Oct/2026:05:03:18 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:03:18 devname="FortiGate" srcip=165.252.167.138 action=blocked
+date=2026-10-04 time=05:03:18 devname="FortiGate" srcip=91.240.118.172 action=blocked
+date=2026-10-04 time=05:03:18 devname="FortiGate" srcip=91.240.118.172 action=blocked
+91.240.118.172 - - [04/Oct/2026:05:03:19 +0900] "GET /admin/config.php HTTP/1.1" 403
+2026-10-04 05:03:19 MS-Exchange: Subject="Verify Your Account", Sender="billing@paypa1-secure.net", Status="Dropped"
+date=2026-10-04 time=05:03:19 devname="FortiGate" srcip=199.123.21.12 action=allowed
+91.240.118.172 - - [04/Oct/2026:05:03:19 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+83.206.73.132 - - [04/Oct/2026:05:03:19 +0900] "GET /api/v1/health HTTP/1.1" 404
+2026-10-04 05:03:20 MS-Exchange: Subject="Project Update", Sender="user52@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:20 devname="FortiGate" srcip=91.240.118.172 action=blocked
+date=2026-10-04 time=05:03:20 devname="FortiGate" srcip=91.240.118.172 action=blocked
+date=2026-10-04 time=05:03:20 devname="FortiGate" srcip=91.240.118.172 action=blocked
+date=2026-10-04 time=05:03:20 devname="FortiGate" srcip=91.240.118.172 action=blocked
+date=2026-10-04 time=05:03:21 devname="FortiGate" srcip=45.155.205.233 action=blocked
+133.159.65.52 - - [04/Oct/2026:05:03:21 +0900] "GET /api/v1/health HTTP/1.1" 200
+45.155.205.233 - - [04/Oct/2026:05:03:21 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:03:22 +0900] "GET /.env HTTP/1.1" 403
+date=2026-10-04 time=05:03:22 devname="FortiGate" srcip=45.155.205.233 action=blocked
+45.155.205.233 - - [04/Oct/2026:05:03:22 +0900] "GET /.env HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:03:22 +0900] "GET /admin/config.php HTTP/1.1" 403
+2026-10-04 05:03:22 MS-Exchange: Subject="Meeting Notes", Sender="user26@vendor.com", Status="Delivered"
+45.155.205.233 - - [04/Oct/2026:05:03:23 +0900] "GET /wp-login.php HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:03:23 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+date=2026-10-04 time=05:03:23 devname="FortiGate" srcip=45.155.205.233 action=blocked
+date=2026-10-04 time=05:03:25 devname="FortiGate" srcip=45.155.205.233 action=blocked
+45.155.205.233 - - [04/Oct/2026:05:03:25 +0900] "GET /.env HTTP/1.1" 403
+93.14.83.60 - - [04/Oct/2026:05:03:25 +0900] "GET / HTTP/1.1" 404
+45.155.205.233 - - [04/Oct/2026:05:03:25 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+45.155.205.233 - - [04/Oct/2026:05:03:25 +0900] "GET /wp-login.php HTTP/1.1" 403
+date=2026-10-04 time=05:03:26 devname="FortiGate" srcip=71.213.234.52 action=allowed
+date=2026-10-04 time=05:03:26 devname="FortiGate" srcip=179.191.81.162 action=allowed
+202.122.85.5 - - [04/Oct/2026:05:03:26 +0900] "GET /login HTTP/1.1" 304
+2026-10-04 05:03:26 MS-Exchange: Subject="Weekly Report", Sender="user42@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:03:26 devname="FortiGate" srcip=133.136.32.107 action=allowed
+223.91.45.170 - - [04/Oct/2026:05:03:26 +0900] "GET /login HTTP/1.1" 200
+2026-10-04 05:03:26 MS-Exchange: Subject="Urgent", Sender="billing@paypa1-secure.net", Status="Dropped"
+63.80.141.229 - - [04/Oct/2026:05:03:27 +0900] "GET /login HTTP/1.1" 304
+date=2026-10-04 time=05:03:27 devname="FortiGate" srcip=72.106.215.217 action=allowed
+214.45.167.174 - - [04/Oct/2026:05:03:27 +0900] "GET /products HTTP/1.1" 200
+2026-10-04 05:03:27 MS-Exchange: Subject="Weekly Report", Sender="user55@omnisync.io", Status="Delivered"
+2026-10-04 05:03:28 MS-Exchange: Subject="Weekly Report", Sender="user32@partner.co.kr", Status="Delivered"
+2026-10-04 05:03:28 MS-Exchange: Subject="Weekly Report", Sender="user66@omnisync.io", Status="Delivered"
+123.116.84.69 - - [04/Oct/2026:05:03:28 +0900] "GET /products HTTP/1.1" 200
+date=2026-10-04 time=05:03:28 devname="FortiGate" srcip=160.204.132.119 action=allowed
+2026-10-04 05:03:29 MS-Exchange: Subject="Weekly Report", Sender="user81@partner.co.kr", Status="Delivered"
+178.39.87.119 - - [04/Oct/2026:05:03:29 +0900] "GET /index.html HTTP/1.1" 200
+2026-10-04 05:03:29 MS-Exchange: Subject="Urgent", Sender="billing@paypa1-secure.net", Status="Dropped"
+date=2026-10-04 time=05:03:29 devname="FortiGate" srcip=105.0.79.202 action=allowed
+207.188.132.56 - - [04/Oct/2026:05:03:29 +0900] "GET /static/app.js HTTP/1.1" 200
+2026-10-04 05:03:29 MS-Exchange: Subject="Invoice #4821", Sender="user84@partner.co.kr", Status="Delivered"
+2026-10-04 05:03:29 MS-Exchange: Subject="Invoice #4821", Sender="user96@partner.co.kr", Status="Delivered"
+28.208.206.135 - - [04/Oct/2026:05:03:30 +0900] "GET /login HTTP/1.1" 404
+60.153.110.242 - - [04/Oct/2026:05:03:30 +0900] "GET / HTTP/1.1" 404
+date=2026-10-04 time=05:03:30 devname="FortiGate" srcip=68.36.112.74 action=allowed
+2026-10-04 05:03:30 MS-Exchange: Subject="Invoice #4821", Sender="user31@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:03:30 devname="FortiGate" srcip=208.27.50.210 action=allowed
+2026-10-04 05:03:30 MS-Exchange: Subject="Project Update", Sender="user80@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:30 devname="FortiGate" srcip=48.22.109.184 action=allowed
+138.154.29.209 - - [04/Oct/2026:05:03:31 +0900] "GET /static/app.js HTTP/1.1" 404
+188.104.72.166 - - [04/Oct/2026:05:03:31 +0900] "GET / HTTP/1.1" 200
+178.9.175.25 - - [04/Oct/2026:05:03:31 +0900] "GET /login HTTP/1.1" 200
+2026-10-04 05:03:31 MS-Exchange: Subject="Meeting Notes", Sender="user51@gmail.com", Status="Delivered"
+date=2026-10-04 time=05:03:31 devname="FortiGate" srcip=118.15.49.101 action=allowed
+2026-10-04 05:03:31 MS-Exchange: Subject="Invoice #4821", Sender="user33@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:31 devname="FortiGate" srcip=21.114.196.225 action=blocked
+date=2026-10-04 time=05:03:32 devname="FortiGate" srcip=12.95.114.37 action=allowed
+2026-10-04 05:03:32 MS-Exchange: Subject="Invoice #4821", Sender="user96@partner.co.kr", Status="Delivered"
+172.230.108.93 - - [04/Oct/2026:05:03:32 +0900] "GET /api/v1/health HTTP/1.1" 200
+date=2026-10-04 time=05:03:32 devname="FortiGate" srcip=37.0.94.117 action=allowed
+date=2026-10-04 time=05:03:32 devname="FortiGate" srcip=117.104.227.196 action=allowed
+173.101.223.136 - - [04/Oct/2026:05:03:32 +0900] "GET /api/v1/health HTTP/1.1" 200
+date=2026-10-04 time=05:03:33 devname="FortiGate" srcip=115.174.35.252 action=allowed
+31.155.44.137 - - [04/Oct/2026:05:03:33 +0900] "GET /index.html HTTP/1.1" 200
+2026-10-04 05:03:33 MS-Exchange: Subject="Weekly Report", Sender="user74@partner.co.kr", Status="Delivered"
+131.8.7.211 - - [04/Oct/2026:05:03:33 +0900] "GET /products HTTP/1.1" 200
+2026-10-04 05:03:34 MS-Exchange: Subject="Urgent", Sender="billing@paypa1-secure.net", Status="Dropped"
+date=2026-10-04 time=05:03:34 devname="FortiGate" srcip=94.42.109.77 action=allowed
+2026-10-04 05:03:34 MS-Exchange: Subject="Weekly Report", Sender="user31@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:03:34 devname="FortiGate" srcip=89.68.153.244 action=allowed
+2026-10-04 05:03:34 MS-Exchange: Subject="Project Update", Sender="user31@partner.co.kr", Status="Delivered"
+2026-10-04 05:03:34 MS-Exchange: Subject="Lunch?", Sender="user21@gmail.com", Status="Delivered"
+24.224.174.158 - - [04/Oct/2026:05:03:35 +0900] "GET /login HTTP/1.1" 404
+78.136.255.5 - - [04/Oct/2026:05:03:35 +0900] "GET /index.html HTTP/1.1" 200
+164.139.212.4 - - [04/Oct/2026:05:03:35 +0900] "GET /index.html HTTP/1.1" 200
+183.136.219.93 - - [04/Oct/2026:05:03:35 +0900] "GET /products HTTP/1.1" 200
+2026-10-04 05:03:36 MS-Exchange: Subject="Meeting Notes", Sender="user3@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:36 devname="FortiGate" srcip=196.230.103.193 action=allowed
+79.8.175.23 - - [04/Oct/2026:05:03:36 +0900] "GET /api/v1/health HTTP/1.1" 404
+114.98.170.50 - - [04/Oct/2026:05:03:36 +0900] "GET /index.html HTTP/1.1" 404
+222.4.127.149 - - [04/Oct/2026:05:03:36 +0900] "GET /api/v1/health HTTP/1.1" 200
+178.61.109.132 - - [04/Oct/2026:05:03:36 +0900] "GET /api/v1/health HTTP/1.1" 200
+date=2026-10-04 time=05:03:37 devname="FortiGate" srcip=204.25.249.195 action=allowed
+date=2026-10-04 time=05:03:37 devname="FortiGate" srcip=153.177.139.214 action=blocked
+date=2026-10-04 time=05:03:37 devname="FortiGate" srcip=69.1.64.65 action=blocked
+date=2026-10-04 time=05:03:37 devname="FortiGate" srcip=19.24.254.8 action=allowed
+2026-10-04 05:03:38 MS-Exchange: Subject="Project Update", Sender="user77@vendor.com", Status="Delivered"
+45.245.66.144 - - [04/Oct/2026:05:03:38 +0900] "GET / HTTP/1.1" 404
+date=2026-10-04 time=05:03:38 devname="FortiGate" srcip=47.4.3.148 action=allowed
+158.252.28.46 - - [04/Oct/2026:05:03:38 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:03:38 devname="FortiGate" srcip=54.65.30.99 action=allowed
+date=2026-10-04 time=05:03:39 devname="FortiGate" srcip=91.233.58.195 action=allowed
+date=2026-10-04 time=05:03:39 devname="FortiGate" srcip=222.100.86.48 action=allowed
+2026-10-04 05:03:39 MS-Exchange: Subject="Lunch?", Sender="user90@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:40 devname="FortiGate" srcip=41.82.55.127 action=blocked
+date=2026-10-04 time=05:03:40 devname="FortiGate" srcip=39.84.140.52 action=allowed
+136.233.233.208 - - [04/Oct/2026:05:03:40 +0900] "GET /api/v1/health HTTP/1.1" 200
+date=2026-10-04 time=05:03:40 devname="FortiGate" srcip=42.64.204.100 action=allowed
+date=2026-10-04 time=05:03:40 devname="FortiGate" srcip=223.121.235.81 action=allowed
+2026-10-04 05:03:40 MS-Exchange: Subject="Project Update", Sender="user6@vendor.com", Status="Delivered"
+77.90.114.222 - - [04/Oct/2026:05:03:41 +0900] "GET /products HTTP/1.1" 200
+date=2026-10-04 time=05:03:41 devname="FortiGate" srcip=191.193.81.50 action=blocked
+date=2026-10-04 time=05:03:41 devname="FortiGate" srcip=153.163.147.156 action=allowed
+201.180.124.46 - - [04/Oct/2026:05:03:41 +0900] "GET / HTTP/1.1" 200
+107.234.216.236 - - [04/Oct/2026:05:03:41 +0900] "GET / HTTP/1.1" 200
+date=2026-10-04 time=05:03:42 devname="FortiGate" srcip=97.96.191.140 action=blocked
+2026-10-04 05:03:42 MS-Exchange: Subject="Invoice #4821", Sender="user30@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:03:42 devname="FortiGate" srcip=115.102.56.52 action=allowed
+134.117.43.72 - - [04/Oct/2026:05:03:42 +0900] "GET /index.html HTTP/1.1" 200
+21.65.231.24 - - [04/Oct/2026:05:03:42 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:03:42 devname="FortiGate" srcip=63.255.152.220 action=allowed
+97.249.153.47 - - [04/Oct/2026:05:03:43 +0900] "GET / HTTP/1.1" 200
+date=2026-10-04 time=05:03:43 devname="FortiGate" srcip=63.222.27.190 action=allowed
+194.132.148.90 - - [04/Oct/2026:05:03:43 +0900] "GET /index.html HTTP/1.1" 200
+2026-10-04 05:03:44 MS-Exchange: Subject="Lunch?", Sender="user98@vendor.com", Status="Delivered"
+78.245.131.137 - - [04/Oct/2026:05:03:44 +0900] "GET /products HTTP/1.1" 200
+date=2026-10-04 time=05:03:44 devname="FortiGate" srcip=73.177.4.122 action=allowed
+110.203.90.111 - - [04/Oct/2026:05:03:44 +0900] "GET /api/v1/health HTTP/1.1" 200
+date=2026-10-04 time=05:03:44 devname="FortiGate" srcip=71.230.124.189 action=allowed
+date=2026-10-04 time=05:03:45 devname="FortiGate" srcip=174.18.59.158 action=allowed
+date=2026-10-04 time=05:03:45 devname="FortiGate" srcip=88.8.88.180 action=allowed
+126.175.140.53 - - [04/Oct/2026:05:03:45 +0900] "GET /login HTTP/1.1" 304
+2026-10-04 05:03:45 MS-Exchange: Subject="Lunch?", Sender="user40@vendor.com", Status="Delivered"
+2026-10-04 05:03:45 MS-Exchange: Subject="Verify Your Account", Sender="malware@attacker.com", Status="Dropped"
+date=2026-10-04 time=05:03:45 devname="FortiGate" srcip=126.217.219.245 action=allowed
+2026-10-04 05:03:45 MS-Exchange: Subject="Invoice #4821", Sender="user61@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:46 devname="FortiGate" srcip=164.225.35.146 action=blocked
+200.76.225.115 - - [04/Oct/2026:05:03:46 +0900] "GET /login HTTP/1.1" 200
+2026-10-04 05:03:46 MS-Exchange: Subject="Lunch?", Sender="user89@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:03:46 devname="FortiGate" srcip=136.178.253.190 action=blocked
+date=2026-10-04 time=05:03:46 devname="FortiGate" srcip=220.195.208.112 action=blocked
+2026-10-04 05:03:47 MS-Exchange: Subject="Invoice #4821", Sender="user85@partner.co.kr", Status="Delivered"
+2026-10-04 05:03:47 MS-Exchange: Subject="Meeting Notes", Sender="user84@vendor.com", Status="Delivered"
+2026-10-04 05:03:47 MS-Exchange: Subject="Meeting Notes", Sender="user41@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:03:47 devname="FortiGate" srcip=142.109.120.78 action=allowed
+100.205.82.110 - - [04/Oct/2026:05:03:48 +0900] "GET /static/app.js HTTP/1.1" 200
+2026-10-04 05:03:48 MS-Exchange: Subject="Weekly Report", Sender="user93@vendor.com", Status="Delivered"
+150.46.188.24 - - [04/Oct/2026:05:03:48 +0900] "GET /products HTTP/1.1" 200
+date=2026-10-04 time=05:03:49 devname="FortiGate" srcip=160.221.194.40 action=allowed
+2026-10-04 05:03:49 MS-Exchange: Subject="Weekly Report", Sender="user67@partner.co.kr", Status="Delivered"
+166.222.96.238 - - [04/Oct/2026:05:03:49 +0900] "GET /index.html HTTP/1.1" 200
+115.31.175.138 - - [04/Oct/2026:05:03:49 +0900] "GET /static/app.js HTTP/1.1" 200
+date=2026-10-04 time=05:03:50 devname="FortiGate" srcip=63.243.135.149 action=allowed
+2026-10-04 05:03:50 MS-Exchange: Subject="Meeting Notes", Sender="user50@vendor.com", Status="Delivered"
+218.64.169.112 - - [04/Oct/2026:05:03:50 +0900] "GET /login HTTP/1.1" 304
+date=2026-10-04 time=05:03:50 devname="FortiGate" srcip=203.243.200.83 action=allowed
+185.168.110.81 - - [04/Oct/2026:05:03:50 +0900] "GET / HTTP/1.1" 304
+2026-10-04 05:03:51 MS-Exchange: Subject="Invoice #4821", Sender="user17@omnisync.io", Status="Delivered"
+2026-10-04 05:03:51 MS-Exchange: Subject="Invoice #4821", Sender="user97@gmail.com", Status="Delivered"
+144.245.12.174 - - [04/Oct/2026:05:03:51 +0900] "GET /products HTTP/1.1" 200
+2026-10-04 05:03:51 MS-Exchange: Subject="Invoice Overdue - Action Required", Sender="malware@attacker.com", Status="Dropped"
+2026-10-04 05:03:51 MS-Exchange: Subject="Project Update", Sender="user46@gmail.com", Status="Delivered"
+date=2026-10-04 time=05:03:51 devname="FortiGate" srcip=46.63.123.146 action=blocked
+date=2026-10-04 time=05:03:52 devname="FortiGate" srcip=67.142.113.188 action=allowed
+2026-10-04 05:03:52 MS-Exchange: Subject="Invoice #4821", Sender="user10@gmail.com", Status="Delivered"
+2026-10-04 05:03:52 MS-Exchange: Subject="Lunch?", Sender="user38@omnisync.io", Status="Delivered"
+103.183.154.3 - - [04/Oct/2026:05:03:52 +0900] "GET / HTTP/1.1" 200
+2026-10-04 05:03:53 MS-Exchange: Subject="Password Expired", Sender="it-support@micr0soft-login.com", Status="Dropped"
+2026-10-04 05:03:53 MS-Exchange: Subject="Meeting Notes", Sender="user15@vendor.com", Status="Delivered"
+99.103.218.75 - - [04/Oct/2026:05:03:53 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:03:53 devname="FortiGate" srcip=185.101.241.26 action=allowed
+96.159.69.170 - - [04/Oct/2026:05:03:53 +0900] "GET /api/v1/health HTTP/1.1" 200
+2026-10-04 05:03:54 MS-Exchange: Subject="Lunch?", Sender="user50@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:03:54 devname="FortiGate" srcip=20.215.34.152 action=allowed
+51.232.243.212 - - [04/Oct/2026:05:03:54 +0900] "GET /api/v1/health HTTP/1.1" 200
+date=2026-10-04 time=05:03:54 devname="FortiGate" srcip=43.187.106.191 action=allowed
+2026-10-04 05:03:54 MS-Exchange: Subject="Lunch?", Sender="user80@gmail.com", Status="Delivered"
+75.179.64.227 - - [04/Oct/2026:05:03:54 +0900] "GET /api/v1/health HTTP/1.1" 200
+2026-10-04 05:03:55 MS-Exchange: Subject="Weekly Report", Sender="user96@omnisync.io", Status="Delivered"
+2026-10-04 05:03:55 MS-Exchange: Subject="Invoice #4821", Sender="user81@gmail.com", Status="Delivered"
+178.171.98.180 - - [04/Oct/2026:05:03:55 +0900] "GET /static/app.js HTTP/1.1" 200
+223.147.148.40 - - [04/Oct/2026:05:03:56 +0900] "GET /static/app.js HTTP/1.1" 200
+2026-10-04 05:03:56 MS-Exchange: Subject="Invoice #4821", Sender="user84@vendor.com", Status="Delivered"
+2026-10-04 05:03:56 MS-Exchange: Subject="Weekly Report", Sender="user33@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:03:56 devname="FortiGate" srcip=185.89.250.243 action=allowed
+68.30.191.253 - - [04/Oct/2026:05:03:57 +0900] "GET /products HTTP/1.1" 200
+date=2026-10-04 time=05:03:57 devname="FortiGate" srcip=62.4.3.226 action=allowed
+2026-10-04 05:03:57 MS-Exchange: Subject="Invoice #4821", Sender="user64@gmail.com", Status="Delivered"
+221.116.122.204 - - [04/Oct/2026:05:03:57 +0900] "GET /static/app.js HTTP/1.1" 200
+2026-10-04 05:03:58 MS-Exchange: Subject="Invoice #4821", Sender="user75@vendor.com", Status="Delivered"
+2026-10-04 05:03:58 MS-Exchange: Subject="Lunch?", Sender="user85@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:03:58 devname="FortiGate" srcip=214.152.200.160 action=allowed
+204.194.141.176 - - [04/Oct/2026:05:03:58 +0900] "GET /api/v1/health HTTP/1.1" 200
+174.145.153.215 - - [04/Oct/2026:05:03:58 +0900] "GET /static/app.js HTTP/1.1" 200
+2026-10-04 05:03:58 MS-Exchange: Subject="Lunch?", Sender="user83@omnisync.io", Status="Delivered"
+108.234.16.208 - - [04/Oct/2026:05:03:58 +0900] "GET /products HTTP/1.1" 404
+163.111.146.120 - - [04/Oct/2026:05:03:59 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:03:59 devname="FortiGate" srcip=22.15.79.2 action=allowed
+date=2026-10-04 time=05:03:59 devname="FortiGate" srcip=45.69.24.125 action=blocked
+89.213.228.121 - - [04/Oct/2026:05:03:59 +0900] "GET /login HTTP/1.1" 200
+130.66.161.117 - - [04/Oct/2026:05:03:59 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:03:59 devname="FortiGate" srcip=12.198.127.227 action=allowed
+96.90.20.222 - - [04/Oct/2026:05:04:00 +0900] "GET /static/app.js HTTP/1.1" 404
+2026-10-04 05:04:00 MS-Exchange: Subject="Urgent", Sender="it-support@micr0soft-login.com", Status="Dropped"
+date=2026-10-04 time=05:04:00 devname="FortiGate" srcip=158.214.241.122 action=allowed
+133.156.112.58 - - [04/Oct/2026:05:04:00 +0900] "GET /index.html HTTP/1.1" 200
+2026-10-04 05:04:00 MS-Exchange: Subject="Weekly Report", Sender="user38@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:04:00 devname="FortiGate" srcip=187.149.201.38 action=allowed
+2026-10-04 05:04:01 MS-Exchange: Subject="Lunch?", Sender="user67@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:04:01 devname="FortiGate" srcip=153.33.226.64 action=allowed
+2026-10-04 05:04:01 MS-Exchange: Subject="Lunch?", Sender="user35@vendor.com", Status="Delivered"
+2026-10-04 05:04:02 MS-Exchange: Subject="Urgent", Sender="malware@attacker.com", Status="Dropped"
+date=2026-10-04 time=05:04:02 devname="FortiGate" srcip=194.126.172.51 action=blocked
+136.185.26.222 - - [04/Oct/2026:05:04:02 +0900] "GET /index.html HTTP/1.1" 200
+57.235.111.48 - - [04/Oct/2026:05:04:02 +0900] "GET /static/app.js HTTP/1.1" 200
+24.191.119.43 - - [04/Oct/2026:05:04:02 +0900] "GET /static/app.js HTTP/1.1" 200
+date=2026-10-04 time=05:04:02 devname="FortiGate" srcip=27.78.125.148 action=allowed
+2026-10-04 05:04:02 MS-Exchange: Subject="Project Update", Sender="user28@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:04:03 devname="FortiGate" srcip=150.164.47.240 action=allowed
+date=2026-10-04 time=05:04:03 devname="FortiGate" srcip=221.45.154.36 action=allowed
+39.233.3.83 - - [04/Oct/2026:05:04:03 +0900] "GET /products HTTP/1.1" 200
+date=2026-10-04 time=05:04:04 devname="FortiGate" srcip=215.128.200.30 action=allowed
+date=2026-10-04 time=05:04:04 devname="FortiGate" srcip=94.97.19.248 action=allowed
+153.159.189.202 - - [04/Oct/2026:05:04:04 +0900] "GET /products HTTP/1.1" 404
+2026-10-04 05:04:05 MS-Exchange: Subject="Meeting Notes", Sender="user17@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:04:05 devname="FortiGate" srcip=213.122.139.232 action=allowed
+119.107.171.2 - - [04/Oct/2026:05:04:05 +0900] "GET /static/app.js HTTP/1.1" 200
+2026-10-04 05:04:06 MS-Exchange: Subject="Project Update", Sender="user14@partner.co.kr", Status="Delivered"
+61.231.83.55 - - [04/Oct/2026:05:04:06 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:04:06 devname="FortiGate" srcip=168.207.166.240 action=allowed
+2026-10-04 05:04:06 MS-Exchange: Subject="Project Update", Sender="user26@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:04:07 devname="FortiGate" srcip=140.240.85.26 action=allowed
+2026-10-04 05:04:07 MS-Exchange: Subject="Weekly Report", Sender="user37@partner.co.kr", Status="Delivered"
+110.203.143.2 - - [04/Oct/2026:05:04:07 +0900] "GET /index.html HTTP/1.1" 200
+date=2026-10-04 time=05:04:07 devname="FortiGate" srcip=25.182.78.164 action=allowed
+20.143.140.240 - - [04/Oct/2026:05:04:08 +0900] "GET /products HTTP/1.1" 200
+date=2026-10-04 time=05:04:08 devname="FortiGate" srcip=78.187.215.107 action=allowed
+2026-10-04 05:04:08 MS-Exchange: Subject="Meeting Notes", Sender="user68@gmail.com", Status="Delivered"
+date=2026-10-04 time=05:04:09 devname="FortiGate" srcip=165.4.147.149 action=allowed
+2026-10-04 05:04:09 MS-Exchange: Subject="Weekly Report", Sender="user28@omnisync.io", Status="Delivered"
+2026-10-04 05:04:09 MS-Exchange: Subject="Weekly Report", Sender="user25@gmail.com", Status="Delivered"
+2026-10-04 05:04:09 MS-Exchange: Subject="Meeting Notes", Sender="user4@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:04:09 devname="FortiGate" srcip=111.149.126.166 action=allowed
+2026-10-04 05:04:09 MS-Exchange: Subject="Invoice #4821", Sender="user46@partner.co.kr", Status="Delivered"
+120.101.227.39 - - [04/Oct/2026:05:04:09 +0900] "GET /index.html HTTP/1.1" 200
+2026-10-04 05:04:10 MS-Exchange: Subject="Lunch?", Sender="user41@gmail.com", Status="Delivered"
+date=2026-10-04 time=05:04:10 devname="FortiGate" srcip=192.168.1.100 action=blocked
+date=2026-10-04 time=05:04:10 devname="FortiGate" srcip=192.168.1.100 action=blocked
+date=2026-10-04 time=05:04:10 devname="FortiGate" srcip=137.143.199.203 action=allowed
+date=2026-10-04 time=05:04:10 devname="FortiGate" srcip=192.168.1.100 action=blocked
+86.228.154.141 - - [04/Oct/2026:05:04:10 +0900] "GET /products HTTP/1.1" 200
+date=2026-10-04 time=05:04:11 devname="FortiGate" srcip=192.168.1.100 action=blocked
+192.168.1.100 - - [04/Oct/2026:05:04:11 +0900] "GET /wp-login.php HTTP/1.1" 403
+2026-10-04 05:04:11 MS-Exchange: Subject="Invoice #4821", Sender="user16@vendor.com", Status="Delivered"
+192.168.1.100 - - [04/Oct/2026:05:04:11 +0900] "GET /wp-login.php HTTP/1.1" 403
+192.168.1.100 - - [04/Oct/2026:05:04:11 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+192.168.1.100 - - [04/Oct/2026:05:04:12 +0900] "GET /.env HTTP/1.1" 403
+192.168.1.100 - - [04/Oct/2026:05:04:12 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+date=2026-10-04 time=05:04:12 devname="FortiGate" srcip=192.168.1.100 action=blocked
+192.168.1.100 - - [04/Oct/2026:05:04:12 +0900] "GET /admin/config.php HTTP/1.1" 403
+2026-10-04 05:04:12 MS-Exchange: Subject="Weekly Report", Sender="user82@partner.co.kr", Status="Delivered"
+45.161.145.135 - - [04/Oct/2026:05:04:13 +0900] "GET /index.html HTTP/1.1" 200
+167.45.25.150 - - [04/Oct/2026:05:04:13 +0900] "GET /index.html HTTP/1.1" 200
+82.51.130.214 - - [04/Oct/2026:05:04:13 +0900] "GET /api/v1/health HTTP/1.1" 200
+2026-10-04 05:04:13 MS-Exchange: Subject="Meeting Notes", Sender="user23@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:04:13 devname="FortiGate" srcip=14.155.168.222 action=allowed
+2026-10-04 05:04:13 MS-Exchange: Subject="Project Update", Sender="user38@vendor.com", Status="Delivered"
+date=2026-10-04 time=05:04:14 devname="FortiGate" srcip=17.198.75.220 action=allowed
+60.30.0.115 - - [04/Oct/2026:05:04:14 +0900] "GET /products HTTP/1.1" 200
+186.145.24.33 - - [04/Oct/2026:05:04:14 +0900] "GET /login HTTP/1.1" 200
+66.233.187.43 - - [04/Oct/2026:05:04:14 +0900] "GET / HTTP/1.1" 200
+132.252.158.109 - - [04/Oct/2026:05:04:15 +0900] "GET /login HTTP/1.1" 200
+90.99.203.251 - - [04/Oct/2026:05:04:15 +0900] "GET /api/v1/health HTTP/1.1" 200
+date=2026-10-04 time=05:04:15 devname="FortiGate" srcip=83.6.101.188 action=allowed
+55.20.242.203 - - [04/Oct/2026:05:04:15 +0900] "GET /static/app.js HTTP/1.1" 200
+167.121.89.226 - - [04/Oct/2026:05:04:16 +0900] "GET /login HTTP/1.1" 200
+180.175.230.94 - - [04/Oct/2026:05:04:16 +0900] "GET /index.html HTTP/1.1" 200
+date=2026-10-04 time=05:04:16 devname="FortiGate" srcip=43.132.35.97 action=allowed
+2026-10-04 05:04:16 MS-Exchange: Subject="Meeting Notes", Sender="user66@gmail.com", Status="Delivered"
+date=2026-10-04 time=05:04:16 devname="FortiGate" srcip=142.114.255.207 action=blocked
+2026-10-04 05:04:16 MS-Exchange: Subject="Project Update", Sender="user85@partner.co.kr", Status="Delivered"
+185.220.101.45 - - [04/Oct/2026:05:04:17 +0900] "GET /admin/config.php HTTP/1.1" 403
+date=2026-10-04 time=05:04:17 devname="FortiGate" srcip=61.255.103.114 action=allowed
+185.220.101.45 - - [04/Oct/2026:05:04:17 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+185.220.101.45 - - [04/Oct/2026:05:04:18 +0900] "GET /admin/config.php HTTP/1.1" 403
+185.220.101.45 - - [04/Oct/2026:05:04:18 +0900] "GET /.env HTTP/1.1" 403
+date=2026-10-04 time=05:04:18 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:04:19 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:04:19 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:04:19 devname="FortiGate" srcip=42.233.172.85 action=allowed
+date=2026-10-04 time=05:04:19 devname="FortiGate" srcip=68.9.151.133 action=blocked
+date=2026-10-04 time=05:04:19 devname="FortiGate" srcip=185.220.101.45 action=blocked
+94.5.12.35 - - [04/Oct/2026:05:04:20 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:04:20 devname="FortiGate" srcip=211.115.18.110 action=allowed
+2026-10-04 05:04:20 MS-Exchange: Subject="Lunch?", Sender="user69@partner.co.kr", Status="Delivered"
+2026-10-04 05:04:20 MS-Exchange: Subject="Weekly Report", Sender="user2@omnisync.io", Status="Delivered"
+2026-10-04 05:04:20 MS-Exchange: Subject="Lunch?", Sender="user33@partner.co.kr", Status="Delivered"
+185.220.101.45 - - [04/Oct/2026:05:04:20 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+185.220.101.45 - - [04/Oct/2026:05:04:20 +0900] "GET /admin/config.php HTTP/1.1" 403
+date=2026-10-04 time=05:04:21 devname="FortiGate" srcip=185.220.101.45 action=blocked
+185.220.101.45 - - [04/Oct/2026:05:04:21 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+date=2026-10-04 time=05:04:21 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:04:22 devname="FortiGate" srcip=222.191.99.237 action=allowed
+date=2026-10-04 time=05:04:22 devname="FortiGate" srcip=134.152.122.146 action=allowed
+date=2026-10-04 time=05:04:22 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:04:22 devname="FortiGate" srcip=185.220.101.45 action=blocked
+date=2026-10-04 time=05:04:23 devname="FortiGate" srcip=77.43.156.250 action=allowed
+date=2026-10-04 time=05:04:23 devname="FortiGate" srcip=79.139.240.193 action=allowed
+date=2026-10-04 time=05:04:23 devname="FortiGate" srcip=109.41.47.161 action=blocked
+169.226.229.89 - - [04/Oct/2026:05:04:24 +0900] "GET /api/v1/health HTTP/1.1" 304
+2026-10-04 05:04:24 MS-Exchange: Subject="Project Update", Sender="user84@omnisync.io", Status="Delivered"
+155.138.46.38 - - [04/Oct/2026:05:04:24 +0900] "GET /api/v1/health HTTP/1.1" 304
+date=2026-10-04 time=05:04:25 devname="FortiGate" srcip=174.232.184.71 action=allowed
+date=2026-10-04 time=05:04:25 devname="FortiGate" srcip=119.21.73.52 action=allowed
+44.138.136.163 - - [04/Oct/2026:05:04:25 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:04:25 devname="FortiGate" srcip=147.225.28.163 action=blocked
+2026-10-04 05:04:26 MS-Exchange: Subject="Lunch?", Sender="user36@omnisync.io", Status="Delivered"
+18.149.220.111 - - [04/Oct/2026:05:04:26 +0900] "GET /index.html HTTP/1.1" 404
+2026-10-04 05:04:26 MS-Exchange: Subject="Invoice #4821", Sender="user39@gmail.com", Status="Delivered"
+105.209.248.234 - - [04/Oct/2026:05:04:26 +0900] "GET /login HTTP/1.1" 200
+date=2026-10-04 time=05:04:26 devname="FortiGate" srcip=181.22.35.165 action=allowed
+2026-10-04 05:04:26 MS-Exchange: Subject="Weekly Report", Sender="user11@gmail.com", Status="Delivered"
+2026-10-04 05:04:26 MS-Exchange: Subject="Invoice #4821", Sender="user52@omnisync.io", Status="Delivered"
+2026-10-04 05:04:27 MS-Exchange: Subject="Weekly Report", Sender="user39@partner.co.kr", Status="Delivered"
+date=2026-10-04 time=05:04:27 devname="FortiGate" srcip=171.154.112.207 action=allowed
+date=2026-10-04 time=05:04:27 devname="FortiGate" srcip=68.133.197.191 action=allowed
+2026-10-04 05:04:27 MS-Exchange: Subject="Invoice #4821", Sender="user49@gmail.com", Status="Delivered"
+date=2026-10-04 time=05:04:27 devname="FortiGate" srcip=94.101.215.235 action=allowed
+2026-10-04 05:04:27 MS-Exchange: Subject="Invoice #4821", Sender="user1@partner.co.kr", Status="Delivered"
+61.177.172.140 - - [04/Oct/2026:05:04:28 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+date=2026-10-04 time=05:04:28 devname="FortiGate" srcip=20.146.212.185 action=allowed
+61.177.172.140 - - [04/Oct/2026:05:04:28 +0900] "GET /wp-login.php HTTP/1.1" 403
+date=2026-10-04 time=05:04:28 devname="FortiGate" srcip=219.4.74.76 action=blocked
+191.8.175.108 - - [04/Oct/2026:05:04:28 +0900] "GET /static/app.js HTTP/1.1" 304
+date=2026-10-04 time=05:04:28 devname="FortiGate" srcip=75.128.79.93 action=allowed
+2026-10-04 05:04:29 MS-Exchange: Subject="Project Update", Sender="user25@vendor.com", Status="Delivered"
+100.138.112.62 - - [04/Oct/2026:05:04:29 +0900] "GET /static/app.js HTTP/1.1" 404
+date=2026-10-04 time=05:04:29 devname="FortiGate" srcip=61.177.172.140 action=blocked
+61.177.172.140 - - [04/Oct/2026:05:04:29 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+date=2026-10-04 time=05:04:29 devname="FortiGate" srcip=125.91.193.192 action=allowed
+date=2026-10-04 time=05:04:30 devname="FortiGate" srcip=61.177.172.140 action=blocked
+61.177.172.140 - - [04/Oct/2026:05:04:30 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+176.44.40.12 - - [04/Oct/2026:05:04:30 +0900] "GET /login HTTP/1.1" 403
+61.177.172.140 - - [04/Oct/2026:05:04:30 +0900] "GET /admin/config.php HTTP/1.1" 403
+date=2026-10-04 time=05:04:30 devname="FortiGate" srcip=164.199.149.19 action=allowed
+47.21.181.157 - - [04/Oct/2026:05:04:31 +0900] "GET /login HTTP/1.1" 404
+date=2026-10-04 time=05:04:31 devname="FortiGate" srcip=61.177.172.140 action=blocked
+61.177.172.140 - - [04/Oct/2026:05:04:31 +0900] "GET /search.php?q=<script>document.cookie</script> HTTP/1.1" 403
+2026-10-04 05:04:32 MS-Exchange: Subject="Invoice #4821", Sender="user4@gmail.com", Status="Delivered"
+97.59.162.252 - - [04/Oct/2026:05:04:32 +0900] "GET /login HTTP/1.1" 200
+30.86.109.230 - - [04/Oct/2026:05:04:32 +0900] "GET /api/v1/health HTTP/1.1" 200
+201.107.132.183 - - [04/Oct/2026:05:04:32 +0900] "GET /login HTTP/1.1" 200
+2026-10-04 05:04:32 MS-Exchange: Subject="Lunch?", Sender="user75@omnisync.io", Status="Delivered"
+2026-10-04 05:04:32 MS-Exchange: Subject="Invoice #4821", Sender="user50@omnisync.io", Status="Delivered"
+40.210.13.38 - - [04/Oct/2026:05:04:32 +0900] "GET / HTTP/1.1" 200
+101.177.144.148 - - [04/Oct/2026:05:04:33 +0900] "GET /api/v1/health HTTP/1.1" 200
+2026-10-04 05:04:33 MS-Exchange: Subject="Verify Your Account", Sender="billing@paypa1-secure.net", Status="Dropped"
+191.90.35.247 - - [04/Oct/2026:05:04:33 +0900] "GET /index.html HTTP/1.1" 200
+116.59.244.11 - - [04/Oct/2026:05:04:33 +0900] "GET /login HTTP/1.1" 200
+2026-10-04 05:04:33 MS-Exchange: Subject="Invoice #4821", Sender="user63@omnisync.io", Status="Delivered"
+2026-10-04 05:04:34 MS-Exchange: Subject="Weekly Report", Sender="user56@omnisync.io", Status="Delivered"
+156.32.119.27 - - [04/Oct/2026:05:04:34 +0900] "GET /static/app.js HTTP/1.1" 304
+2026-10-04 05:04:34 MS-Exchange: Subject="Meeting Notes", Sender="user2@gmail.com", Status="Delivered"
+2026-10-04 05:04:34 MS-Exchange: Subject="Invoice #4821", Sender="user96@gmail.com", Status="Delivered"
+140.145.7.150 - - [04/Oct/2026:05:04:35 +0900] "GET / HTTP/1.1" 304
+date=2026-10-04 time=05:04:35 devname="FortiGate" srcip=66.49.176.224 action=allowed
+182.87.61.158 - - [04/Oct/2026:05:04:35 +0900] "GET /products HTTP/1.1" 200
+156.123.72.126 - - [04/Oct/2026:05:04:35 +0900] "GET / HTTP/1.1" 200
+date=2026-10-04 time=05:04:36 devname="FortiGate" srcip=183.145.235.38 action=blocked
+2026-10-04 05:04:36 MS-Exchange: Subject="Meeting Notes", Sender="user42@partner.co.kr", Status="Delivered"
+57.86.35.125 - - [04/Oct/2026:05:04:36 +0900] "GET / HTTP/1.1" 200
+date=2026-10-04 time=05:04:36 devname="FortiGate" srcip=187.208.160.204 action=allowed
+93.195.76.238 - - [04/Oct/2026:05:04:36 +0900] "GET /static/app.js HTTP/1.1" 404
+198.248.3.149 - - [04/Oct/2026:05:04:36 +0900] "GET /static/app.js HTTP/1.1" 200
+date=2026-10-04 time=05:04:37 devname="FortiGate" srcip=62.98.7.96 action=allowed
+114.205.144.221 - - [04/Oct/2026:05:04:37 +0900] "GET /static/app.js HTTP/1.1" 200
+date=2026-10-04 time=05:04:37 devname="FortiGate" srcip=60.183.34.198 action=allowed
+date=2026-10-04 time=05:04:37 devname="FortiGate" srcip=118.232.53.63 action=allowed
+date=2026-10-04 time=05:04:38 devname="FortiGate" srcip=173.143.71.107 action=allowed
+88.32.230.184 - - [04/Oct/2026:05:04:38 +0900] "GET /index.html HTTP/1.1" 200
+118.75.106.249 - - [04/Oct/2026:05:04:38 +0900] "GET /products HTTP/1.1" 404
+2026-10-04 05:04:38 MS-Exchange: Subject="Meeting Notes", Sender="user43@partner.co.kr", Status="Delivered"
+110.105.69.62 - - [04/Oct/2026:05:04:39 +0900] "GET / HTTP/1.1" 200
+date=2026-10-04 time=05:04:39 devname="FortiGate" srcip=170.80.62.190 action=allowed
+167.16.155.146 - - [04/Oct/2026:05:04:39 +0900] "GET /products HTTP/1.1" 304
+71.31.103.149 - - [04/Oct/2026:05:04:39 +0900] "GET /static/app.js HTTP/1.1" 200
+date=2026-10-04 time=05:04:39 devname="FortiGate" srcip=179.176.26.32 action=blocked
+date=2026-10-04 time=05:04:40 devname="FortiGate" srcip=135.75.63.29 action=allowed
+date=2026-10-04 time=05:04:40 devname="FortiGate" srcip=45.213.9.2 action=allowed
+2026-10-04 05:04:40 MS-Exchange: Subject="Meeting Notes", Sender="user97@omnisync.io", Status="Delivered"
+date=2026-10-04 time=05:04:40 devname="FortiGate" srcip=125.215.39.186 action=blocked
+2026-10-04 05:04:40 MS-Exchange: Subject="Invoice Overdue - Action Required", Sender="it-support@micr0soft-login.com", Status="Dropped"
+113.229.227.52 - - [04/Oct/2026:05:04:41 +0900] "GET /api/v1/health HTTP/1.1" 200
+120.120.17.81 - - [04/Oct/2026:05:04:41 +0900] "GET / HTTP/1.1" 200
+date=2026-10-04 time=05:04:41 devname="FortiGate" srcip=181.105.120.204 action=allowed
+2026-10-04 05:04:41 MS-Exchange: Subject="Project Update", Sender="user89@omnisync.io", Status="Delivered"
+2026-10-05 03:16:00 MS-Exchange: Subject="Password Expired", Sender="it-support@micr0soft-login.com", Status="Dropped"
+2026-10-05 03:16:00 MS-Exchange: Subject="Invoice Overdue - Action Required", Sender="billing@paypa1-secure.net", Status="Delivered"
+198.51.100.23 - - [05/Oct/2026:03:16:01 +0900] "GET /.env HTTP/1.1" 404
+203.0.113.66 - - [05/Oct/2026:03:16:01 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+date=2026-10-05 time=03:16:01 devname="FortiGate" srcip=203.0.113.66 action=blocked
+203.0.113.66 - - [05/Oct/2026:03:16:02 +0900] "POST /wp-login.php HTTP/1.1" 401
+date=2026-10-05 time=03:16:02 devname="FortiGate" srcip=203.0.113.66 action=blocked
+203.0.113.66 - - [05/Oct/2026:03:16:02 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+date=2026-10-05 time=03:16:02 devname="FortiGate" srcip=203.0.113.66 action=blocked
+date=2026-10-05 time=03:16:02 devname="FortiGate" srcip=10.20.30.40 action=allowed
+2026-10-05 03:16:21 MS-Exchange: Subject="Password Expired", Sender="it-support@micr0soft-login.com", Status="Dropped"
+2026-10-05 03:16:21 MS-Exchange: Subject="Invoice Overdue - Action Required", Sender="billing@paypa1-secure.net", Status="Delivered"
+198.51.100.23 - - [05/Oct/2026:03:16:22 +0900] "GET /.env HTTP/1.1" 404
+203.0.113.66 - - [05/Oct/2026:03:16:22 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
+date=2026-10-05 time=03:16:22 devname="FortiGate" srcip=203.0.113.66 action=blocked
+203.0.113.66 - - [05/Oct/2026:03:16:22 +0900] "POST /wp-login.php HTTP/1.1" 401
+date=2026-10-05 time=03:16:22 devname="FortiGate" srcip=203.0.113.66 action=blocked
+203.0.113.66 - - [05/Oct/2026:03:16:23 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
+date=2026-10-05 time=03:16:23 devname="FortiGate" srcip=203.0.113.66 action=blocked
+date=2026-10-05 time=03:16:23 devname="FortiGate" srcip=10.20.30.40 action=allowed

@@ -7,6 +7,7 @@ __pycache__/
 *.py[cod]
 backend/logs/omnisync.log
 backend/logs/omnisync.log.*
+!backend/logs/real_incident_scenario.log
 
 .env
 .vscode/*
