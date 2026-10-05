@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { extractSuspiciousPayload } from '../utils/payload.js'
+import AiThreatBriefing from './AiThreatBriefing.jsx'
 
 const HASH_UNAVAILABLE = 'unavailable'
 const HASH_PREVIEW_HEAD = 10
@@ -218,6 +219,8 @@ function PayloadModal({ log, onClose }) {
             </pre>
             <HashBadge hash={hash} />
           </section>
+
+          <AiThreatBriefing log={log} payload={payload.value} />
 
           <section aria-labelledby="raw-log-title" className="space-y-3">
             <SectionHeading id="raw-log-title" title="Raw Log Data (전체 원본 로그)" caption="Normalized CEF · JSON" />

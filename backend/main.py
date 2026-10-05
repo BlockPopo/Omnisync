@@ -10,10 +10,13 @@ Endpoints:
     GET  http://127.0.0.1:8000/api/logs                -> {"logs": [...], "metrics": {...}}
     POST http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: mark an alert IP as resolved
     GET  http://127.0.0.1:8000/api/response/history    -> SOAR response history (newest first)
+    POST http://127.0.0.1:8000/api/analyze-threat      -> Gemini AI threat briefing for one log event
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
 
-Environment:
+Environment (backend/.env is loaded automatically, see .env.example):
     OMNISYNC_ALLOWED_ORIGINS   comma-separated CORS origins (default: Vite dev server on :5173)
+    GEMINI_API_KEY             Google Gemini API key for /api/analyze-threat
+    GEMINI_MODEL               Gemini model name (default: gemini-3.5-flash-lite)
 """
 
 import hashlib
@@ -29,13 +32,23 @@ from collections.abc import Callable, Hashable, Iterator
 from datetime import datetime, timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, IPvAnyAddress, field_validator
 
-LOG_DIR = Path(__file__).resolve().parent / "logs"
+BACKEND_DIR = Path(__file__).resolve().parent
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(BACKEND_DIR / ".env")
+except ImportError:
+    pass
+
+from threat_briefing import BriefingError, analyze_threat  # noqa: E402
+
+LOG_DIR = BACKEND_DIR / "logs"
 RAW_LOG_PATH = LOG_DIR / "dummy_raw.log"
 RECENT_LINE_LIMIT = 1000
 TAIL_READ_CHUNK_BYTES = 64 * 1024
@@ -399,6 +412,23 @@ class BlockIpRequest(BaseModel):
         return ip
 
 
+MAX_ANALYSIS_LOG_CHARS = 8_000
+
+
+class ThreatAnalysisRequest(BaseModel):
+    log: dict[str, Any]
+    payload: str = Field(min_length=1, max_length=4_000)
+
+    @field_validator("log")
+    @classmethod
+    def limit_log_size(cls, log: dict[str, Any]):
+        if not log:
+            raise ValueError("log must not be empty")
+        if len(json.dumps(log, ensure_ascii=False, default=str)) > MAX_ANALYSIS_LOG_CHARS:
+            raise ValueError(f"log JSON must be at most {MAX_ANALYSIS_LOG_CHARS} characters")
+        return log
+
+
 def configure_logging() -> None:
     LOG_DIR.mkdir(exist_ok=True)
     logging.basicConfig(
@@ -449,6 +479,17 @@ def block_ip(request: BlockIpRequest) -> dict:
 @app.get("/api/response/history")
 def get_response_history() -> dict:
     return {"history": resolved_ips.history()}
+
+
+@app.post("/api/analyze-threat")
+def analyze_threat_event(request: ThreatAnalysisRequest) -> dict:
+    try:
+        return analyze_threat(request.log, request.payload)
+    except BriefingError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
+    except Exception as error:
+        logger.exception("Threat briefing failed unexpectedly")
+        raise HTTPException(status_code=500, detail="AI 위협 분석 중 알 수 없는 오류가 발생했습니다.") from error
 
 
 def print_normalized_logs() -> None:
