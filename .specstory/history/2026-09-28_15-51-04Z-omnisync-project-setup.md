@@ -12218,3 +12218,930 @@ backend/logs/real_incident_scenario.log 파일(나중에 실제 데이터를 넣
 backend/logs/real_incident_scenario.log 파일을 새로 생성하고, 테스트용으로 FortiGate, Exchange, Apache 로그 10줄 정도만 임시로 넣어 둬. (이 파일은 나중에 사용자가 진짜 로그로 덮어쓸 예정임).
 
 .gitignore를 확인해서 real_incident_scenario.log는 깃 추적에 포함되도록(또는 제외되지 않도록) 설정해 줘.
+
+---
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I should check log_generator.py for its existing format and style, and also look at the .gitignore file.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+기존 로그 생성기의 포맷과 `.gitignore`를 먼저 확인하겠습니다. 시퍼가 같은 파서 포맷과 쓰기 방식을 따라야 하기 때문입니다.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\backend\log_generator.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\.gitignore</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync; git ls-files backend/logs; git check-ignore -v backend/logs/real_incident_scenario.log; &#34;exit=$LASTEXITCODE&#34;</summary>
+```bash
+cd c:\Omnisync; git ls-files backend/logs; git check-ignore -v backend/logs/real_incident_scenario.log; "exit=$LASTEXITCODE"
+```
+
+```
+backend/logs/.gitkeep
+backend/logs/dummy_raw.log
+exit=1
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+Adding the negation pattern to the gitignore since it's harmless even without a current match. I'm also thinking through shipper design: the real incident log has old timestamps, which matters because the dashboard's traffic trend and alert first/last-seen logic depend on recent timestamps, so shipping with original timestamps unchanged would break those visualizations.
+
+Since the request is for a realistic live-streaming demo effect, I should default to rewriting timestamps to the current time while offering a `--keep-timestamps` flag for preserving originals. This requires regex substitution across three distinct formats -- FortiGate's date/time fields, Exchange's leading timestamp, and Apache's bracketed timestamp -- passing unrecognized lines through unchanged.
+
+I also note the log generator writes to the same file concurrently, so I should mention stopping it for a clean demo, and for colorful terminal output without extra dependencies, I'll use raw ANSI escapes with the `os.system("")` trick to enable VT mode on Windows.
+
+For robustness I'd rather use ctypes to directly enable virtual terminal processing via kernel32, while respecting NO_COLOR and non-tty environments. I'm planning to color-code output by vendor (cyan for FortiGate, amber for Exchange, magenta for Apache) and flag threat indicators like blocked/dropped/403/401 in red, formatting each line with a timestamp, vendor tag, and truncated content, plus a progress counter and banner/summary at start and end. I also need to handle Windows console encoding issues with Unicode characters like arrows by reconfiguring stdout to replace errors when writing isn't going to a real console.
+
+For command-line options, I'm keeping things simple with argparse flags for source, target, delay range, loop mode, and timestamp preservation. On robustness, I want clear error messages for missing or empty source files, skip blank lines, and skip lines starting with '#' since that correctly handles comment headers in formats like IIS/W3C logs. I'll read files with utf-8-sig encoding and replace errors, flushing each line immediately as it's written.
+
+I'm deciding to open the file fresh for each line write rather than holding a persistent handle open, since that avoids share-mode issues on Windows and is fine at low write rates. I'll handle KeyboardInterrupt with a graceful summary, retry on OSError during writes, and make sure each write call includes a complete line plus newline so the backend never sees partial lines -- though I need to double check what happens if the target file doesn't already end in a newline before appending.
+
+Now I'm writing regex patterns to match and replace timestamps for different log formats -- Fortigate's date/time fields, Exchange's leading timestamp, and Apache's bracketed timestamp -- so I can substitute in the current time while preserving format. For Apache's format I'm using the locale-dependent month abbreviation, which could be an issue depending on system locale settings.
+
+I'm also planning a dummy sample log that tells a coherent attack story -- reconnaissance, phishing, a web attack, then a brute-force flood from a single IP with enough blocked attempts to trigger the alert threshold. I need to double check whether the IP range I'm using (203.0.113.0/24, a documentation range) might get flagged as private by Python's ipaddress module, which could mess with any filtering logic.
+
+For the actual IPs, I'll use documentation/reserved ranges like 198.51.100.23 and 203.0.113.66 instead of real addresses, since those are safe to use without implicating anyone, and I'll set timestamps in the past (like September 2026) to verify the retiming logic works correctly.
+
+I'm now drafting the sequence of log lines: a dropped phishing attempt in Exchange, a phishing email that slipped through delivery, an Apache recon scan hitting /.env that returns 404, a SQLi attempt returning 403, FortiGate blocking that same source IP, and a 401 on a wp-login attempt.
+
+Continuing through the log, I count six blocked events from 203.0.113.66 across the path traversal and SQLi attempts, which should trigger the burst alert, then I spot a separate C2 beacon from an internal host (10.20.30.40) that FortiGate allowed outbound rather than blocked. I'm double-checking my Apache regex handles the client IP extraction correctly before the bracket-delimited timestamp, including URL-encoded SQLi payloads.
+
+I'm planning to add a couple of comment header lines at the top of the log file for clarity since the shipper skips lines starting with '#', then verify everything works by first running the shipper against a temporary test target before doing a brief real run (~8 seconds for 10 lines) against the live dashboard to confirm the alert actually fires.
+
+Since the real run adds a harmless demonstration alert for 203.0.113.66, I'll go ahead with it to validate end-to-end that the dashboard picks up the event within its 300-line, ~60-second window, checking the API for the Source_IP and active_alerts. I'll also include a `--loop` option to repeat the scenario, then start writing the implementation.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+`.gitignore`에 예외 규칙을 추가해 `*.log` 같은 패턴이 생겨도 해당 파일이 제외되지 않도록 하겠습니다. 또한 과거 타임스탬프가 대시보드의 최근 60초 차트에 표시되지 않는 문제를 막기 위해, 기본적으로 송출 시점의 현재 시각으로 타임스탬프를 갱신하고 옵션으로 원본 시각 유지를 선택할 수 있게 구현하겠습니다.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\incident_shipper.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+There's a bug where the finally block won't properly update shipped/threats counts if a KeyboardInterrupt occurs during streaming, since the exception propagates before stats are captured. I should restructure so the stream function catches KeyboardInterrupt internally and returns the counts directly, avoiding that gap.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\incident_shipper.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\incident_shipper.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I'll build a scenario template depicting phishing, reconnaissance, a brute-force burst, and an internal beacon from the same IP—with 6 blocked events in the burst to trip the dashboard's alert threshold of 5.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\logs\real_incident_scenario.log</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\.gitignore</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I should first run a quick test against a temporary target with a fast delay, then parse the output with LogParser—let me check LogParser's API in main.py first.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+Before touching the live file, I'll run the shipper against a temporary file. I'll check the timestamp rewrite and confirm the backend parser recognizes every line.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "contextAfter": 3,
+  "path": "c:\\Omnisync\\backend\\main.py",
+  "pattern": "class LogParser|def parse|def compute_metrics"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "c:\\Omnisync\\backend\\main.py",
+  "pattern": "class LogParser|def parse|def compute_metrics",
+  "topFiles": [
+    {
+      "matchCount": 16,
+      "uri": "backend\\main.py"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 4
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\backend\_shipper_check.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\backend; .\venv\Scripts\python.exe _shipper_check.py</summary>
+```bash
+cd c:\Omnisync\backend; .\venv\Scripts\python.exe _shipper_check.py
+```
+
+```
+══════════════════════════════════════════════════════════════════════════════
+  OmniSync Incident Shipper  ·  live incident replay
+══════════════════════════════════════════════════════════════════════════════
+  source  C:\Omnisync\backend\logs\real_incident_scenario.log  (10 lines)
+  target  C:\Users\Public\Documents\ESTsoft\CreatorTemp\omnisync_shipper_check.log
+  delay   0.0s ~ 0.1s per line
+  mode    re-timed to now
+══════════════════════════════════════════════════════════════════════════════
+03:15:50 [ 1/10] Streaming: MS-Exchange  THREAT  2026-10-05 03:15:50 MS-Exchange: Subject="Password Expired", Sender="... +0.00s
+03:15:50 [ 2/10] Streaming: MS-Exchange   OK     2026-10-05 03:15:50 MS-Exchange: Subject="Invoice Overdue - Action Re... +0.05s
+03:15:50 [ 3/10] Streaming: Apache        OK     198.51.100.23 - - [05/Oct/2026:03:15:50 +0900] "GET /.env HTTP/1.1" 404 +0.01s
+03:15:50 [ 4/10] Streaming: Apache       THREAT  203.0.113.66 - - [05/Oct/2026:03:15:50 +0900] "GET /index.php?id=1'%2... +0.02s
+03:15:50 [ 5/10] Streaming: FortiGate    THREAT  date=2026-10-05 time=03:15:50 devname="FortiGate" srcip=203.0.113.66 ... +0.04s
+03:15:50 [ 6/10] Streaming: Apache       THREAT  203.0.113.66 - - [05/Oct/2026:03:15:50 +0900] "POST /wp-login.php HTT... +0.00s
+03:15:50 [ 7/10] Streaming: FortiGate    THREAT  date=2026-10-05 time=03:15:50 devname="FortiGate" srcip=203.0.113.66 ... +0.02s
+03:15:50 [ 8/10] Streaming: Apache       THREAT  203.0.113.66 - - [05/Oct/2026:03:15:50 +0900] "GET /cgi-bin/../../../... +0.01s
+03:15:50 [ 9/10] Streaming: FortiGate    THREAT  date=2026-10-05 time=03:15:50 devname="FortiGate" srcip=203.0.113.66 ... +0.00s
+03:15:50 [10/10] Streaming: FortiGate     OK     date=2026-10-05 time=03:15:50 devname="FortiGate" srcip=10.20.30.40 a... +0.02s
+──────────────────────────────────────────────────────────────────────────────
+  done  shipped 10 lines (7 threats) in 0.3s
+2026-10-05 03:15:50 MS-Exchange: Subject="Password Expired", Se
+… (output truncated)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+Now I should run a full end-to-end test against the live backend with default delays on the real file, then query the API to confirm. I'll also verify error handling for missing files and invalid min/max ranges, then clean up the check script.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+The parser recognized all 10 lines, the timestamps were rewritten to the current time, and one alert fired. Next I'll check the error cases and do one real end-to-end run against the running backend.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\backend; Remove-Item _shipper_check.py; .\venv\Scripts\python.exe incident_shipper.py --source logs\nope.log; &#34;exit=$LASTEXITCODE&#34;; .\venv\Scripts\python.exe incident_shipper.py --min-delay 2 --max-delay 1 2&gt;&amp;1 | Select-Object -Last 1; &#34;exit=$LASTEXITCODE&#34;; .\venv\Scripts\python.exe incident_shipper.py --min-delay 0.1 --max-delay 0.4 | Select-Object -Last 1; $r = Invoke-RestMethod http://localhost:8000/api/logs; ($r.logs | Where-Object Source_IP -eq &#39;203.0.113.66&#39;).Count; $r.metrics.active_alerts | Where-Object { $_.ip -eq &#39;203.0.113.66&#39; -or $_.source_ip -eq &#39;203.0.113.66&#39; } | ConvertTo-Json -Compress</summary>
+```bash
+cd c:\Omnisync\backend; Remove-Item _shipper_check.py; .\venv\Scripts\python.exe incident_shipper.py --source logs\nope.log; "exit=$LASTEXITCODE"; .\venv\Scripts\python.exe incident_shipper.py --min-delay 2 --max-delay 1 2>&1 | Select-Object -Last 1; "exit=$LASTEXITCODE"; .\venv\Scripts\python.exe incident_shipper.py --min-delay 0.1 --max-delay 0.4 | Select-Object -Last 1; $r = Invoke-RestMethod http://localhost:8000/api/logs; ($r.logs | Where-Object Source_IP -eq '203.0.113.66').Count; $r.metrics.active_alerts | Where-Object { $_.ip -eq '203.0.113.66' -or $_.source_ip -eq '203.0.113.66' } | ConvertTo-Json -Compress
+```
+
+```
+Scenario file not found: logs\nope.log
+exit=1
+incident_shipper.py: error: --min-delay must not exceed --max-delay
+exit=2
+  done  shipped 10 lines (7 threats) in 2.7s
+Invoke-RestMethod : 원격 서버에 연결할 수 없습니다.
+At C:\Users\k9237\AppData\Local\Temp\ps-script-2315398d-9649-4a9a-b3b0-757fd707cc7f.ps1:91 char:382
++ ... Last 1; $r = Invoke-RestMethod http://localhost:8000/api/logs; ($r.lo ...
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (System.Net.HttpWebRequest:HttpWebRequest) [Invoke-RestMethod], WebExc 
+   eption
+    + FullyQualifiedErrorId : WebCmdletWebResponseException,Microsoft.PowerShell.Commands.InvokeRestMethodCommand
+ 
+0
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+The backend isn't running now, probably stopped by the user since it was active before. I'll start it temporarily, ship the already-appended log lines, test, and then kill it to restore the prior state—let me also check if the log_generator is still active in another terminal.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+The error cases behave correctly. The backend on port 8000 is not running right now, so I'll start it briefly for the end-to-end check and shut it down afterwards.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\backend; .\venv\Scripts\uvicorn.exe main:app --port 8000</summary>
+```bash
+cd c:\Omnisync\backend; .\venv\Scripts\uvicorn.exe main:app --port 8000
+```
+
+```
+]633;CINFO:     Started server process [29536]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:13764 - "GET / HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:13765 - "GET /json/version HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:13772 - "GET /api/logs HTTP/1.1" 200 OK
+]633;D;4294967295
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync\backend; Start-Sleep 3; .\venv\Scripts\python.exe incident_shipper.py --min-delay 0.1 --max-delay 0.3 | Select-Object -Last 1; $r = Invoke-RestMethod http://localhost:8000/api/logs; &#34;events from 203.0.113.66: &#34; + ($r.logs | Where-Object Source_IP -eq &#39;203.0.113.66&#39;).Count; $r.metrics.active_alerts | ConvertTo-Json -Compress -Depth 4</summary>
+```bash
+cd c:\Omnisync\backend; Start-Sleep 3; .\venv\Scripts\python.exe incident_shipper.py --min-delay 0.1 --max-delay 0.3 | Select-Object -Last 1; $r = Invoke-RestMethod http://localhost:8000/api/logs; "events from 203.0.113.66: " + ($r.logs | Where-Object Source_IP -eq '203.0.113.66').Count; $r.metrics.active_alerts | ConvertTo-Json -Compress -Depth 4
+```
+
+```
+  done  shipped 10 lines (7 threats) in 2.0s
+events from 203.0.113.66: 12
+4
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I'm getting 12 events from two runs within the limited window, and the active_alerts count of 4 likely reflects other generator IPs seen in the recent log lines. That's good enough to confirm, so I can stop the server now.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+The backend picked up both runs (12 events from 203.0.113.66), so the end-to-end path works. I'll stop the temporary server now.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match &#39;uvicorn|multiprocessing-fork&#39; } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; cd c:\Omnisync; git check-ignore -v backend/logs/real_incident_scenario.log; git status --short backend/logs .gitignore backend/incident_shipper.py</summary>
+```bash
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'uvicorn|multiprocessing-fork' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; cd c:\Omnisync; git check-ignore -v backend/logs/real_incident_scenario.log; git status --short backend/logs .gitignore backend/incident_shipper.py
+```
+
+```
+Stop-Process : Cannot find a process with the process identifier 33224.
+At C:\Users\k9237\AppData\Local\Temp\ps-script-602db7f2-4bd2-4aea-b931-d6e35d141c90.ps1:91 char:122
++ ... rk' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; cd c ...
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (33224:Int32) [Stop-Process], ProcessCommandException
+    + FullyQualifiedErrorId : NoProcessFoundForGivenId,Microsoft.PowerShell.Commands.StopProcessCommand
+ 
+Stop-Process : Cannot find a process with the process identifier 29536.
+At C:\Users\k9237\AppData\Local\Temp\ps-script-602db7f2-4bd2-4aea-b931-d6e35d141c90.ps1:91 char:122
++ ... rk' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; cd c ...
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (29536:Int32) [Stop-Process], ProcessCommandException
+    + FullyQualifiedErrorId : NoProcessFoundForGivenId,Microsoft.PowerShell.Commands.StopProcessCommand
+ 
+.gitignore:10:!backend/logs/real_incident_scenario.log	backend/logs/real_incident_scenario.log
+ M .gitignore
+ M backend/logs/dummy_raw.log
+?? backend/incident_shipper.py
+?? backend/logs/real_incident_scenario.log
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+The errors were just processes exiting normally since the pipeline killed the parent first, so that's fine. Checking with git check-ignore confirms the file matches a negation pattern, meaning it's not actually ignored. I'll summarize this in Korean.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+시연용 스트리밍 시퍼 `backend/incident_shipper.py`와 테스트 시나리오 `backend/logs/real_incident_scenario.log`를 만들었고, 대시보드 연동까지 직접 실행해서 확인했습니다. 시나리오 10줄은 백엔드 파서가 모두 인식했고, 같은 IP의 연속 차단 이벤트로 버스트 알림도 실제로 발생했습니다.
+
+## 1. `backend/incident_shipper.py`
+
+- **동작:** 시나리오 파일을 한 줄씩 읽어 `dummy_raw.log`에 append 모드로 씁니다. 줄마다 개행을 붙여 한 번에 쓰기 때문에, 백엔드가 줄을 반쯤 잘린 상태로 읽는 일이 없습니다. 각 줄 사이에는 0.1~1.5초의 무작위 지연을 둡니다.
+- **터미널 출력:** `Streaming: [벤더] [THREAT/OK] 로그 앞부분...` 형태로 색을 입혀 출력합니다.
+  - 벤더별 색: FortiGate는 청록, Exchange는 노랑, Apache는 자홍입니다.
+  - 차단·드롭·401/403 같은 위협 로그는 빨간 배경의 THREAT 배지와 빨간 글씨로 강조됩니다.
+  - 시작할 때 배너가, 끝날 때 몇 줄을 보냈고 그중 위협이 몇 건인지 요약이 나옵니다.
+  - Windows 콘솔에서도 색이 나오도록 처리했습니다.
+- **추가로 넣은 기능 — 타임스탬프 재작성(기본으로 켜짐):** 실제 사고 로그는 시각이 과거라서 그대로 넣으면 "최근 60초" 트래픽 차트와 알림 시각에 나타나지 않습니다. 그래서 세 벤더 포맷의 시각을 송출하는 순간의 현재 시각으로 바꿔서 씁니다. 원본 시각을 그대로 쓰려면 `--keep-timestamps`를 주면 됩니다.
+- **예외 처리:**
+  - 파일이 없거나 비어 있으면 안내 메시지를 띄우고 종료합니다.
+  - 파일 끝에 쓰기를 실패하면 그 줄만 건너뜁니다.
+  - Ctrl+C로 멈추면 요약을 출력하고 깔끔하게 종료합니다.
+  - UTF-8 BOM과 깨진 문자도 견딥니다.
+  - 빈 줄과 `#`으로 시작하는 줄은 건너뛰므로 시나리오 안에 메모를 남길 수 있습니다.
+
+```powershell
+cd backend
+.\venv\Scripts\python.exe incident_shipper.py                 # 기본 실행
+.\venv\Scripts\python.exe incident_shipper.py --loop          # 시나리오를 Ctrl+C까지 반복
+.\venv\Scripts\python.exe incident_shipper.py --min-delay 0.2 --max-delay 0.8
+```
+
+## 2. `backend/logs/real_incident_scenario.log`
+
+10줄짜리 테스트 데이터로, 하나의 공격 흐름이 보이도록 구성했습니다.
+
+1. 피싱 메일 2건: 1건은 드롭, 1건은 통과
+2. `/.env` 정찰 시도
+3. `203.0.113.66`의 공격 6건: SQLi, 로그인 무차별 대입, 경로 탐색, 방화벽 차단
+4. 내부 호스트의 외부 통신 허용 1건
+
+3번에서 같은 IP의 차단이 6건이므로 대시보드의 알림 기준(5건)을 넘어 Critical Alert가 뜹니다. IP는 실제 소유자가 없는 문서용 대역을 썼습니다. 나중에 실제 로그로 덮어쓰면 되고, 기존 파서 포맷과 맞지 않는 줄은 백엔드에서 무시됩니다.
+
+## 3. `.gitignore`
+
+원래도 이 파일을 제외하는 규칙은 없었습니다. 나중에 `*.log` 같은 규칙이 추가돼도 빠지지 않도록 `!backend/logs/real_incident_scenario.log`를 명시했고, `git check-ignore`로 추적 대상임을 확인했습니다.
+
+## 검증 결과
+
+- 임시 파일로 먼저 돌려 봤을 때 10줄이 모두 파싱됐고, 시각이 현재 시각으로 바뀌었으며, 알림이 1건 발생했습니다.
+- 파일이 없을 때와 `--min-delay`가 `--max-delay`보다 클 때 오류 메시지를 내고 정상 종료되는 것도 확인했습니다.
+- 확인 시점에 백엔드가 꺼져 있어서 잠깐 띄웠고, `/api/logs`에서 `203.0.113.66` 이벤트 12건을 확인한 뒤 다시 종료했습니다. 백엔드가 꺼져 있던 동안의 실행 1회까지 포함해 테스트를 2번 송출한 결과입니다.
+- 이 테스트로 `dummy_raw.log`에 20줄이 추가됐습니다. 시간이 지나면 화면에서 밀려나지만, 깨끗한 상태로 시연하려면 지워 두셔도 됩니다.
+
+**시연할 때 참고:** `log_generator.py`를 같이 돌리면 배경 트래픽 속에서 사고 로그가 섞여 들어가는 연출이 됩니다. 사고 흐름만 또렷하게 보여 주고 싶다면 생성기를 끄고 시퍼만 실행하세요.
+
+---
+
+_**User**_
+
+<timestamp>Monday, Oct 5, 2026, 3:16 AM (UTC+9)</timestamp>
+<system_notification>
+The following task has finished. If you were already aware, ignore this notification and do not restate prior responses.
+
+<task>
+kind: shell
+status: error
+task_id: 639710
+title: cd c:\Omnisync\backend; .\venv\Scripts\uvicorn.exe main:app --port 8000
+tool_call_id: toolu_01D8ZJgzFZARi9fkJ4j51pYa
+detail: exit_code=4294967295
+output_path: C:\Users\k9237\.cursor\projects\c-Omnisync\terminals\639710.txt
+</task>
+</system_notification>
+<user_query>Briefly inform the user about the task result and perform any follow-up actions (if needed).</user_query>
+
+---
+
+_**Agent (claude-opus-5-5)**_
+
+이 종료 알림은 오류가 아니라 예상된 결과입니다. 끝난 작업은 시퍼 연동을 확인하려고 잠깐 띄웠던 임시 백엔드 서버이고, 확인을 마친 뒤 제가 강제로 종료해서 비정상 종료 코드(`4294967295`)가 찍혔습니다. 따로 조치할 일은 없습니다.
+
+시연 전에 백엔드를 다시 띄우려면 아래처럼 실행하세요.
+
+```powershell
+cd backend
+.\venv\Scripts\uvicorn.exe main:app --reload --port 8000
+```
+
+---
+
+_**User**_
+
+OmniSync 프로젝트의 모든 개발과 최적화가 끝났어. 이제 졸업 심사 발표 현장에서 진행할 '라이브 시연(Demo)'을 준비하려고 해.
+
+네가 전체 프로젝트 코드와 스크립트들을 분석해서, **실제 시연 시점에 내가 정확히 무엇을 켜고 어떤 순서로 조작해야 하는지 단계별 시연 가이드(Runbook)**를 작성해 줘. 다음 내용이 반드시 포함되어야 해.
+
+시연 전 준비 상태: 모니터 화면 분할 배치(브라우저와 터미널 위치), 시연 시작 직전에 미리 실행해 두어야 할 백엔드, 프론트엔드, log_generator.py의 정확한 실행 명령어.
+
+이벤트 트리거 타이밍: 발표 도중 해킹 공격이 발생하는 극적인 상황을 연출하기 위해, 어느 시점에 incident_shipper.py를 실행해야 하는지(명령어 포함).
+
+대시보드 조작 시나리오: 위협 데이터가 주입된 후 Dashboard 메뉴의 변화 확인 -> Threat Logs 메뉴로 이동하여 특정 로그의 '분석' 모달 띄우기 -> SOAR Playbooks 메뉴로 이동해 '방화벽 차단' 버튼을 누르고 이력 테이블에 기록되는 것 확인하기까지의 정확한 클릭 동선.
+
+내가 현장에서 당황하지 않고 이 가이드만 보고 그대로 따라 할 수 있도록 구체적인 명령어와 함께 작성해 줘.
+
+---
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I should look at the actual UI components to get the exact click path right—checking the nav, dashboard, threat logs, alert panels, history tables, filters, settings, and config files to confirm labels and API setup.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+Runbook을 작성하기 전에 실제 화면 문구와 버튼 라벨, 실행 스크립트를 코드에서 확인하겠습니다.
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_command_v2"><details>
+<summary>Tool use: **run_terminal_command_v2** • Run command: cd c:\Omnisync; Get-ChildItem -Name; Get-ChildItem frontend -Name -ErrorAction SilentlyContinue; Get-Content package.json -ErrorAction SilentlyContinue; Get-Content frontend\package.json -ErrorAction SilentlyContinue; Get-ChildItem -Recurse -Filter .env* -Name -Exclude node_modules | Select-Object -First 5</summary>
+```bash
+cd c:\Omnisync; Get-ChildItem -Name; Get-ChildItem frontend -Name -ErrorAction SilentlyContinue; Get-Content package.json -ErrorAction SilentlyContinue; Get-Content frontend\package.json -ErrorAction SilentlyContinue; Get-ChildItem -Recurse -Filter .env* -Name -Exclude node_modules | Select-Object -First 5
+```
+
+```
+.specstory
+.vscode
+backend
+frontend
+.cursorindexingignore
+.cursorrules
+.gitignore
+dist
+node_modules
+public
+src
+.gitignore
+.oxlintrc.json
+index.html
+package-lock.json
+package.json
+postcss.config.js
+README.md
+tailwind.config.js
+vite.config.js
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.4",
+    "recharts": "^3.10.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "autoprefixer": "^10.6.1",
+    "oxlint": "^1.81.0",
+    "postcss": "^8.5.28",
+    "tailwindcss": "^3.4.19",
+    "vite": "^8.3.0"
+  }
+}
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\components\GlobalNav.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\pages\DashboardOverview.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\pages\ThreatLogs.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\pages\SoarHistory.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\components\CriticalAlertsPanel.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\components\LogTable.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I still need to check several more components—the log filter bar, payload modal, response history table, metrics cards, MITRE widget, traffic chart, toast notifications for blocked IPs, timeline replay labels, and the API base configuration. I should also look at how the socMonitor hook triggers toasts on new alerts.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\hooks\useSocMonitor.js</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\components\PayloadModal.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\components\ResponseHistoryTable.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\components\LogFilterBar.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\components\MetricsCards.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\api\omnisyncApi.js</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I'm thinking through demo considerations — the generator's random bursts from malicious IPs could mix with the shipper's specific alert, so I should make sure the user knows to look for 203.0.113.66 specifically. I also need to check the backend's 300-line reading window against how fast the generator writes lines, to make sure the target alert doesn't scroll out of view before it's noticed.
+
+I should verify reconcileLogs and threatDetection logic, and confirm the frontend's API base URL and CORS origins match so the dashboard at localhost:5173 can actually reach the backend. I also need to account for visibility-based polling pauses if the browser gets minimized, and make sure to clear out test lines from dummy_raw.log before the demo so the generator starts fresh and fills the window properly.
+
+Before the demo I also need to restart the backend to clear its in-memory resolved IPs and block history, then refresh the browser so resolvedIpsRef and alertedIpsRef reset too — otherwise the 203.0.113.66 alert might already show as resolved from a prior rehearsal. I should double check the toast text when a burst is detected, confirm the SOAR Playbooks nav badge count works, and plan to demo the payload modal using the Apache 403 SQLi line from that same IP, clicking through to the filtered logs view.
+
+For the actual flow I should follow the specified path through the Threat Logs menu with an IP search, though clicking the IP link directly from the alert card is a handy shortcut too. I also want to verify the timeline replay defaults to live mode on Threat Logs, and still need to check reconcileLogs, the alert activity logic in threat detection, the payload extraction utility, ToastStack, CORS defaults in main.py, LiveDataGate, the traffic chart title, and how the MITRE widget maps the 403 SQLi event to a technique ID.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+알람이 Inactive로 바뀌면 차단 버튼이 비활성화되는 전환 조건이 시연 타이밍과 연관되어 보이네요. 수집 윈도우와 활성 판정 로직을 확인해보겠습니다.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\utils\threatDetection.js</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\utils\logReconciliation.js</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\utils\payload.js</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\components\ToastStack.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "path": "c:\\Omnisync\\backend\\main.py",
+  "pattern": "FRONTEND_ORIGINS|RECENT_LINE_LIMIT =|TRAFFIC|resolved|excluded_alert_ips"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "c:\\Omnisync\\backend\\main.py",
+  "pattern": "FRONTEND_ORIGINS|RECENT_LINE_LIMIT =|TRAFFIC|resolved|excluded_alert_ips",
+  "topFiles": [
+    {
+      "matchCount": 14,
+      "uri": "backend\\main.py"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 14
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+With the generator at roughly 5 lines/second, the 300-line window only covers about 60 seconds, so the alert stays active just briefly once the shipper stops unless it's looping. That's probably too short for a full modal walkthrough, so I should recommend running with `--loop` to keep the attacker traffic flowing and active, then stopping it manually afterward.
+
+After blocking, both backend and frontend exclude the IP so it won't re-alert even if the generator keeps running—which actually makes for a nice narrative beat about dropped traffic post-block. But I realize the generator's own burst probability (~0.12/sec, bursts roughly every 8 seconds) means the panel could already be flooded with other alerts before the demo even starts, diluting the dramatic moment since sorting favors active alerts with the most recent timestamps. I'm thinking through whether to pre-run the generator to make the dashboard feel lively without overwhelming the key alert.
+
+I can note as a tip that 203.0.113.66 is distinct from the generator's typical random IP range, so it stands out from routine noise, and the toast notification for it should fire roughly 6 seconds after the attack starts based on the blocked-event threshold and line timing—though I should also glance at what the MITRE widget displays for this scenario.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "glob": "*.{jsx,js}",
+  "outputMode": "content",
+  "path": "c:\\Omnisync\\frontend\\src",
+  "pattern": "T1\\d{3}|title=|\u003ch2|\u003eLIVE|실시간|라이브"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "c:\\Omnisync\\frontend\\src",
+  "pattern": "T1\\d{3}|title=|\u003ch2|\u003eLIVE|실시간|라이브",
+  "topFiles": [
+    {
+      "matchCount": 2,
+      "uri": "frontend/src/components/GlobalNav.jsx"
+    },
+    {
+      "matchCount": 1,
+      "uri": "frontend/src/components/MitreWidget.jsx"
+    },
+    {
+      "matchCount": 2,
+      "uri": "frontend/src/components/TimelineReplay.jsx"
+    },
+    {
+      "matchCount": 1,
+      "uri": "frontend/src/components/RecentLogsTable.jsx"
+    },
+    {
+      "matchCount": 1,
+      "uri": "frontend/src/pages/DashboardOverview.jsx"
+    },
+    {
+      "matchCount": 1,
+      "uri": "frontend/src/components/ResponseHistoryTable.jsx"
+    },
+    {
+      "matchCount": 4,
+      "uri": "frontend/src/components/PayloadModal.jsx"
+    },
+    {
+      "matchCount": 1,
+      "uri": "frontend/src/pages/SoarHistory.jsx"
+    },
+    {
+      "matchCount": 1,
+      "uri": "frontend/src/components/TrafficChart.jsx"
+    },
+    {
+      "matchCount": 1,
+      "uri": "frontend/src/pages/Settings.jsx"
+    },
+    {
+      "matchCount": 1,
+      "uri": "frontend/src/pages/ThreatLogs.jsx"
+    },
+    {
+      "matchCount": 1,
+      "uri": "frontend/src/components/PageHeader.jsx"
+    },
+    {
+      "matchCount": 3,
+      "uri": "frontend/src/components/CriticalAlertsPanel.jsx"
+    }
+  ],
+  "totalFiles": 13,
+  "totalMatches": 20
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\backend\main.py</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+Let me briefly check the MITRE widget to see what tactic mapping values are changing.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\src\components\MitreWidget.jsx</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I check for a frontend .env file but find none, so defaults should work fine, and I confirm the dev server runs on port 5173 with CORS allowed. Since the user asked for a written guide, I consider creating a runbook document for on-site use, but I'm mindful of not creating unnecessary files unprompted.
+
+I decide to save a full `docs/DEMO_RUNBOOK.md` file for them to reference on-site, while also giving a concise summary with critical timing warnings in chat. I run through the timing math — with the generator averaging 5 lines/sec, 300 lines takes about 60 seconds, so without the `--loop` flag the alert would scroll out of view roughly 50 seconds after the blocked IP line appears, while with `--loop` it stays active.
+
+Since the pipeline was already validated in the previous run, I skip re-rehearsing but note the user should still do a dry run themselves. I also confirm the resolved-IP exclusion logic prevents re-alerting on the same blocked IP, keeping the "blocked by FortiGate" narrative clean in the logs.
+
+Now I'm drafting the pre-demo reset steps: killing any orphaned uvicorn processes, clearing the dummy log file, and setting up four terminals — backend running uvicorn without auto-reload for stability, and frontend running either in dev mode or a more stable production build.
+
+I also note which commands to run in the generator and shipper terminals, how execution policy issues can be avoided by calling the venv executables directly, and the importance of starting everything at least two minutes early so the sliding window and charts have enough data. Finally I'm thinking through browser setup — refreshing after backend restarts, verifying the live sync indicator, and adjusting zoom for projector visibility.
+
+Actually a side-by-side split risks wrapping long terminal lines, so a top/bottom layout seems better — browser taking roughly 70% of the height up top and the terminal in a full-width strip below so output lines don't wrap. That still keeps the Dashboard wide enough to show its side panel, while the terminal gets full horizontal space for readability.
+
+I'll keep only the shipper tab visible, with browser zoom around 110-125% for readability without losing width, and make sure the browser window stays unminimized since polling pauses when hidden. For the demo flow, I'm planning to open with the dashboard showing normal traffic, walking through the metrics cards, traffic chart, MITRE widget, and alerts panel, noting that any existing alerts are just automated daily noise from the generator.
+
+When ready to trigger the attack simulation, I'll cue the presenter to say the attack is happening now, switch to the terminal, and run the prepared shipper command — streaming logs should appear within a few seconds, followed by a toast warning about the suspicious IP. Since that toast only lasts three seconds, I need to warn the presenter to either point at it quickly or hover to pause it before it disappears.
+
+After that, the nav badge for SOAR Playbooks should increment, the critical alarm metric should pulse amber, and the Critical Alerts panel should show the malicious IP as active with a blocked MITRE technique and a traffic spike visible on the chart. From there, moving into Phase 2, I'll navigate to Threat Logs, search for the IP, filter the table down, locate the Apache row with the SQL injection payload in the details, and click into the Analysis column to open the Threat Analysis modal.
+
+The modal should display the suspicious URI payload, a copyable hash badge, and raw JSON log data, closable via X or Escape -- and since new rows keep streaming in every ~8 seconds, I need to click quickly before the row shifts position, though the modal itself stays open once triggered. I'll also note the alternate path traversal payload and the shortcut of clicking an IP directly from the alert card to prefill the logs filter, then briefly touch on the optional timeline replay before moving into Phase 3, clicking into the SOAR Playbooks response history with its red badge.
+
+In that panel, I'll find the 203.0.113.66 alert card, click Block IP, watch it disappear with a green success toast confirming the FortiGate policy update and playbook completion, then verify the new resolved row appears at the top of the history table with the generated response ID, timestamp, source IP, playbook name, and RESOLVED status, while the nav badge count decrements accordingly.
+
+Then I'm stopping the shipper with Ctrl+C to see the summary of lines sent, noting that even if the attacker loop keeps running, no new alert should fire since that IP is now resolved. I'm also jotting down a troubleshooting table covering common failure cases: a disconnected GNB indicating the backend is down, an empty dashboard meaning the generator isn't producing logs, missing alerts after running the shipper suggesting the IP was already blocked or the backend needs a restart, and a greyed-out Block button meaning the attack lines scrolled out of the window and the shipper needs to rerun to keep the alert active.
+
+Another failure mode I'm flagging is an amber "block failed" toast pointing to backend downtime or CORS issues, which means sticking strictly to localhost:5173 or 127.0.0.1:5173 and never letting Vite silently shift to port 5174, since that would break CORS. I'm also noting a Windows command to find and kill orphaned processes occupying port 8000, and outlining a rehearsal reset procedure: stop everything, restart the backend to clear in-memory history, refresh the browser, and optionally clear the dummy log file before the real demo.
+
+I'm also sketching a rough timing table for the demo run and deciding to skip a personal rehearsal of the --loop and block flow since the logic is already clear, though I'll recommend the user do one. Next I'll write the DEMO_RUNBOOK.md file in Korean, followed by a chat summary.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+백엔드가 최근 300줄만 분석해 약 60초 후 공격 로그가 윈도우에서 밀려나 알람이 비활성화되는 타이밍 문제를 발견했습니다. Runbook에서 시퍼를 `--loop`로 계속 실행하도록 설계했고, 이를 파일로 저장해 현장에서 출력하거나 띄워둘 수 있게 하겠습니다.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\DEMO_RUNBOOK.md</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+I should double check the Vite dev port setting against strictPort/port config, confirm that 127.0.0.1 is uvicorn's default host, and make sure clearing the metrics file while the backend reads it is safe, including handling an empty file case.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\vite.config.js</summary>
+
+</details></tool-use>
+
+_**Agent (claude-opus-5-5)**_
+
+<think><details><summary>Thought Process</summary>
+The default port 5173 auto-increments if taken, so I'll just leave it as-is with a note rather than complicating things with strict-port flags that could cause PowerShell quoting headaches. I'll wrap this up and summarize in chat.
+
+</details></think>
+
+_**Agent (claude-opus-5-5)**_
+
+시연 가이드를 `docs/DEMO_RUNBOOK.md`에 작성했습니다. 버튼 이름과 화면 문구는 실제 코드에서 확인한 그대로 적었습니다. 다만 전체 흐름을 처음부터 끝까지 리허설해 보지는 않았으니, 발표 전에 이 문서대로 한 번 직접 돌려 보세요.
+
+## 시연을 망칠 수 있는 위험 하나
+
+**공격 알람은 약 60초만 유지됩니다.** 백엔드는 로그 파일의 최근 300줄만 분석하는데, `log_generator.py`가 초당 약 5줄씩 쓰기 때문에 공격 로그가 약 1분 만에 분석 범위 밖으로 밀려납니다. 그러면 `203.0.113.66` 알람이 `Inactive (종료됨)`로 바뀌고 차단 버튼이 회색으로 잠깁니다.
+
+그래서 시퍼를 **`--loop`로 실행해 공격이 계속 이어지게 하고, 차단을 마친 뒤 Ctrl+C로 끄도록** 설계했습니다. 이미 차단한 IP는 알람이 다시 뜨지 않으므로, 끄기 전에 "차단 후에도 공격은 계속 들어오지만 더 이상 알람이 뜨지 않는다"는 장면을 덤으로 보여 줄 수 있습니다.
+
+## 시연 흐름 요약
+
+1. **화면 배치:** 브라우저는 위쪽에 가로 전체 폭(확대 110~125%), 터미널은 아래쪽에 가로 전체 폭으로 둡니다. 화면 폭이 1280px 이상이어야 Dashboard 오른쪽 알람 패널이 옆에 붙어서 보이고, 시퍼 출력도 줄바꿈 없이 깔끔하게 나옵니다.
+2. **사전 실행 (발표 2분 전까지):**
+   - 백엔드: `.\venv\Scripts\uvicorn.exe main:app --host 127.0.0.1 --port 8000` (`--reload` 없이)
+   - 프론트엔드: `npm run dev` (반드시 5173 포트로 떠야 함)
+   - 생성기: `.\venv\Scripts\python.exe log_generator.py`
+   - 터미널 ④에 `.\venv\Scripts\python.exe incident_shipper.py --loop`을 **입력만 해 두고 Enter는 누르지 않습니다.**
+3. **트리거:** Dashboard 소개 후 "지금 침해 사고가 발생했다고 가정하겠습니다"라는 멘트에서 Enter를 누릅니다. 5~10초 안에 빨간 토스트, 알람 카드, `SOAR Playbooks` 메뉴의 빨간 배지가 뜹니다. 토스트는 3초 뒤 사라지니, 오래 보여 주려면 마우스를 올려 두세요.
+4. **분석:**
+   - 상단 메뉴 `Threat Logs`를 클릭합니다.
+   - `Source IP 검색` 칸에 `203.0.113.66`을 입력합니다.
+   - Apache SQLi 행(uri가 `/index.php?id=1'%20OR%20'1'='1`인 행)의 `분석` 버튼을 클릭합니다.
+   - 모달에서 의심 페이로드, Hash, Raw JSON 순서로 설명하고 Esc로 닫습니다.
+5. **대응:**
+   - 상단 메뉴 `SOAR Playbooks`를 클릭합니다.
+   - `203.0.113.66` 카드의 `방화벽 차단 (Block IP)` 버튼을 클릭합니다.
+   - 초록 토스트가 뜨고, `차단 완료 이력 (Resolved)` 테이블 맨 위에 `SOAR-…` / `FortiGate Block IP` / `RESOLVED` 행이 추가되는지 확인합니다.
+6. **마무리:** 터미널 ④에서 Ctrl+C를 누르고 Dashboard로 돌아갑니다.
+
+## 그 밖에 문서에 정리한 내용
+
+- **리허설 후 반드시 백엔드 재시작과 브라우저 F5:** 차단 이력은 백엔드 메모리에만 저장됩니다. 리허설에서 차단한 IP는 재시작하지 않으면 본 시연에서 알람이 다시 뜨지 않습니다. 전부 끄는 명령과 로그 파일을 비우는 명령도 함께 적었습니다.
+- **브라우저 창을 최소화하지 말 것:** 탭이 숨겨지면 대시보드 갱신이 멈추도록 만들어 두었기 때문입니다.
+- **알람 패널의 다른 카드:** 생성기도 무작위로 공격 버스트를 만들기 때문에, 시연 전부터 다른 IP의 알람 카드가 보일 수 있습니다. "평시에 자동 탐지되는 노이즈"라고 설명하면 되고, 시나리오의 주인공 IP는 생성기가 만들지 않으므로 헷갈릴 일은 없습니다.
+- **현장 트러블슈팅 표:** 연결 끊김, 알람 미발생, 버튼 비활성, 차단 실패 같은 증상별로 즉시 조치 방법을 정리했습니다.
