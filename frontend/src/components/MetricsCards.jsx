@@ -9,7 +9,10 @@ const METRIC_CARDS = [
     caption: 'Total Events',
     accent: 'text-cyan-300',
     glow: 'from-cyan-500/15',
-    describe: () => '최근 수집 윈도우 기준',
+    describe: ({ windowLineLimit }) =>
+      Number.isFinite(windowLineLimit)
+        ? `최근 ${numberFormatter.format(windowLineLimit)}줄 수집 윈도우 기준`
+        : '최근 수집 윈도우 기준',
   },
   {
     key: 'blockedThreats',
@@ -58,9 +61,9 @@ function MetricCard({ card, counts, isReady }) {
   )
 }
 
-function MetricsCards({ totalEvents, blockedThreats, activeAlerts }) {
+function MetricsCards({ totalEvents, blockedThreats, activeAlerts, windowLineLimit }) {
   const isReady = [totalEvents, blockedThreats, activeAlerts].every(Number.isFinite)
-  const counts = { totalEvents, blockedThreats, activeAlerts }
+  const counts = { totalEvents, blockedThreats, activeAlerts, windowLineLimit }
 
   return (
     <div className="grid gap-4 sm:grid-cols-3">

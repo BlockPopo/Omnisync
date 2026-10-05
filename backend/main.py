@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field, IPvAnyAddress, field_validator
 
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 RAW_LOG_PATH = LOG_DIR / "dummy_raw.log"
-RECENT_LINE_LIMIT = 300
+RECENT_LINE_LIMIT = 1000
 TAIL_READ_CHUNK_BYTES = 64 * 1024
 MAX_TAIL_READ_BYTES = 8 * 1024 * 1024
 MAX_LINE_BYTES = 16 * 1024
@@ -340,6 +340,7 @@ def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str]) -> d
         "blocked_threats": len(blocked_events),
         "active_alerts": active_alerts,
         "alert_threshold": ALERT_BURST_THRESHOLD,
+        "window_line_limit": RECENT_LINE_LIMIT,
         "traffic_trend": compute_traffic_trend(events),
     }
 
@@ -350,6 +351,7 @@ def empty_metrics() -> dict:
         "blocked_threats": 0,
         "active_alerts": 0,
         "alert_threshold": ALERT_BURST_THRESHOLD,
+        "window_line_limit": RECENT_LINE_LIMIT,
         "traffic_trend": [],
     }
 
