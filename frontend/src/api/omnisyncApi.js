@@ -13,7 +13,9 @@ async function requestJson(path, options) {
   const response = await fetch(`${API_BASE_URL}${path}`, options)
   if (!response.ok) {
     const detail = await readErrorDetail(response)
-    throw new Error(detail ? `${detail} (HTTP ${response.status})` : `HTTP ${response.status}`)
+    const error = new Error(detail ? `${detail} (HTTP ${response.status})` : `HTTP ${response.status}`)
+    error.status = response.status
+    throw error
   }
   return response.json()
 }

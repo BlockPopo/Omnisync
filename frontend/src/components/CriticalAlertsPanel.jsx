@@ -1,15 +1,50 @@
 import { memo, useId, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { formatReplayTime } from '../utils/replayTime.js'
+import { isActionableAlert } from '../utils/threatDetection.js'
 
 const STATE_TRANSITION = 'transition-all duration-300 ease-out'
 const INACTIVE_BLOCK_REASON = '최근 수집 윈도우에서 악성 행위가 관측되지 않아 대응이 비활성화되었습니다.'
+const ALREADY_BLOCKED_REASON = 'SOAR 플레이북으로 이미 차단된 IP입니다. 중복 차단은 허용되지 않습니다.'
 
-function AlertStatusBadge({ isActive }) {
-  const toneStyle = isActive ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-700/60 text-slate-400'
+const ALERT_STATES = {
+  actionable: {
+    badge: 'Active',
+    badgeTone: 'bg-rose-500/15 text-rose-400',
+    card: 'border-rose-500/30 bg-rose-500/5 opacity-100 grayscale-0 hover:border-rose-500/50 hover:bg-rose-500/10',
+    ipTone: 'text-rose-300',
+  },
+  blocked: {
+    badge: 'Blocked',
+    badgeTone: 'bg-emerald-500/15 text-emerald-400',
+    card: 'border-emerald-500/30 bg-emerald-500/5 opacity-90 hover:border-emerald-500/50',
+    ipTone: 'text-emerald-300',
+  },
+  inactive: {
+    badge: 'Inactive (종료됨)',
+    badgeTone: 'bg-slate-700/60 text-slate-400',
+    card: 'border-slate-700 bg-slate-800/40 opacity-50 grayscale hover:opacity-70',
+    ipTone: 'text-slate-300',
+  },
+}
+
+const BUTTON_BASE =
+  'mt-2.5 flex w-full min-w-0 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out'
+const BUTTON_TONES = {
+  actionable: 'bg-rose-600/90 text-white hover:bg-rose-500 active:bg-rose-700',
+  blocked: 'cursor-not-allowed bg-emerald-500/10 text-emerald-300 ring-1 ring-inset ring-emerald-500/30',
+  inactive: 'cursor-not-allowed bg-slate-700 text-slate-400',
+}
+
+function alertStateKey(alert) {
+  if (alert.isBlocked) return 'blocked'
+  return alert.isActive ? 'actionable' : 'inactive'
+}
+
+function AlertStatusBadge({ state }) {
   return (
-    <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${STATE_TRANSITION} ${toneStyle}`}>
-      {isActive ? 'Active' : 'Inactive (종료됨)'}
+    <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${STATE_TRANSITION} ${state.badgeTone}`}>
+      {state.badge}
     </span>
   )
 }
@@ -23,6 +58,15 @@ function BlockIcon() {
   )
 }
 
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="h-3.5 w-3.5">
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path strokeLinecap="round" d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  )
+}
+
 function isSameAlertView(previous, next) {
   const a = previous.alert
   const b = next.alert
@@ -30,6 +74,7 @@ function isSameAlertView(previous, next) {
     previous.onBlockIp === next.onBlockIp &&
     a.ip === b.ip &&
     a.isActive === b.isActive &&
+    a.isBlocked === b.isBlocked &&
     a.peakCount === b.peakCount &&
     a.firstSeenAt === b.firstSeenAt &&
     a.lastSeenAt === b.lastSeenAt &&
@@ -38,31 +83,25 @@ function isSameAlertView(previous, next) {
 }
 
 const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
-  const { isActive } = alert
-  const inactiveReasonId = useId()
-  const cardStyle = isActive
-    ? 'border-rose-500/30 bg-rose-500/5 opacity-100 grayscale-0 hover:border-rose-500/50 hover:bg-rose-500/10'
-    : 'border-slate-700 bg-slate-800/40 opacity-50 grayscale hover:opacity-70'
+  const stateKey = alertStateKey(alert)
+  const state = ALERT_STATES[stateKey]
+  const isActionable = stateKey === 'actionable'
+  const disabledReasonId = useId()
+  const disabledReason = alert.isBlocked ? ALREADY_BLOCKED_REASON : INACTIVE_BLOCK_REASON
 
   return (
-    <li className={`min-w-0 rounded-md border px-3 py-2.5 ${STATE_TRANSITION} ${cardStyle}`}>
+    <li className={`min-w-0 rounded-md border px-3 py-2.5 ${STATE_TRANSITION} ${state.card}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         <Link
           to={`/logs?ip=${encodeURIComponent(alert.ip)}`}
           title={`${alert.ip} 관련 로그 상세 분석`}
-          className={`min-w-0 break-all rounded font-mono text-sm font-semibold underline-offset-4 hover:underline ${STATE_TRANSITION} ${
-            isActive ? 'text-rose-300' : 'text-slate-300'
-          }`}
+          className={`min-w-0 break-all rounded font-mono text-sm font-semibold underline-offset-4 hover:underline ${STATE_TRANSITION} ${state.ipTone}`}
         >
           {alert.ip}
         </Link>
         <div className="flex shrink-0 items-center gap-1.5">
-          <AlertStatusBadge isActive={isActive} />
-          <span
-            className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${STATE_TRANSITION} ${
-              isActive ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-700/60 text-slate-400'
-            }`}
-          >
+          <AlertStatusBadge state={state} />
+          <span className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${STATE_TRANSITION} ${state.badgeTone}`}>
             ×{alert.peakCount}
           </span>
         </div>
@@ -77,18 +116,18 @@ const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
       <button
         type="button"
         onClick={() => onBlockIp(alert)}
-        disabled={!isActive}
-        aria-label={`${alert.ip} 방화벽 차단`}
-        aria-describedby={isActive ? undefined : inactiveReasonId}
-        title={isActive ? undefined : INACTIVE_BLOCK_REASON}
-        className={`mt-2.5 flex w-full min-w-0 items-center justify-center gap-1.5 rounded-md bg-rose-600/90 px-3 py-1.5 text-xs font-semibold text-white ${STATE_TRANSITION} hover:bg-rose-500 active:bg-rose-700 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400`}
+        disabled={!isActionable}
+        aria-label={alert.isBlocked ? `${alert.ip} 이미 차단됨` : `${alert.ip} 방화벽 차단`}
+        aria-describedby={isActionable ? undefined : disabledReasonId}
+        title={isActionable ? undefined : disabledReason}
+        className={`${BUTTON_BASE} ${BUTTON_TONES[stateKey]}`}
       >
-        <BlockIcon />
-        <span className="truncate">방화벽 차단 (Block IP)</span>
+        {alert.isBlocked ? <LockIcon /> : <BlockIcon />}
+        <span className="truncate">{alert.isBlocked ? '이미 차단됨 (Blocked)' : '방화벽 차단 (Block IP)'}</span>
       </button>
-      {!isActive && (
-        <p id={inactiveReasonId} className="sr-only">
-          {INACTIVE_BLOCK_REASON}
+      {!isActionable && (
+        <p id={disabledReasonId} className="sr-only">
+          {disabledReason}
         </p>
       )}
     </li>
@@ -96,7 +135,7 @@ const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
 }, isSameAlertView)
 
 function CriticalAlertsPanel({ alerts, burstThreshold, onBlockIp }) {
-  const activeCount = useMemo(() => alerts.filter((alert) => alert.isActive).length, [alerts])
+  const activeCount = useMemo(() => alerts.filter(isActionableAlert).length, [alerts])
 
   return (
     <section

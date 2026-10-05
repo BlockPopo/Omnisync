@@ -54,6 +54,24 @@ const TOAST_VARIANTS = {
     ),
     renderDetail: () => 'SOAR Playbook 실행 완료 · Resolved',
   },
+  blockDuplicate: {
+    role: 'status',
+    border: 'border-l-sky-500',
+    icon: 'text-sky-400',
+    timer: 'bg-sky-500/60',
+    iconPath: (
+      <>
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path strokeLinecap="round" d="M8 11V7a4 4 0 0 1 8 0v4" />
+      </>
+    ),
+    renderMessage: (toast) => (
+      <>
+        <IpLabel ip={toast.ip} tone="text-sky-300" />은(는) 이미 차단된 IP입니다.
+      </>
+    ),
+    renderDetail: (toast) => toast.reason ?? '중복 차단 요청이 거부되었습니다',
+  },
   blockFailed: {
     role: 'alert',
     border: 'border-l-amber-500',

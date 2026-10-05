@@ -75,6 +75,10 @@
    powershell -ExecutionPolicy Bypass -File .\start.ps1 -Stop
    ```
 
+> **주의 0 (SOAR 차단 이력):** 차단 이력은 `backend\soar_blocks.json`에 **영구 저장**되므로 서버를 재시작해도 남습니다.
+> 리허설에서 `203.0.113.66`을 차단했다면, 발표 당일 그 카드가 처음부터 `이미 차단됨 (Blocked)` 상태로 나옵니다.
+> 그래서 발표 당일에는 반드시 `start.ps1 -ResetBlocks`로 시작합니다(1-4 참고). 이 옵션은 AI 캐시는 건드리지 않습니다.
+
 > **주의 1:** 리허설 이후 `backend/.env`의 `GEMINI_MODEL`이나 AI 프롬프트(`threat_briefing.py`)를 바꾸면 캐시 키가 달라져서, 저장해 둔 결과가 쓰이지 않습니다. 바꿨다면 1-2를 다시 하세요.
 >
 > **주의 2:** 발표용 PC가 리허설 PC와 다르면 `backend\ai_cache.json` 파일을 같은 위치로 복사하세요. 이 파일은 git에서도 추적됩니다.
@@ -98,16 +102,17 @@
 발표용 터미널(프로젝트 루트)에서 실행합니다.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\start.ps1
+powershell -ExecutionPolicy Bypass -File .\start.ps1 -ResetBlocks
 ```
 
 이 한 줄이 자동으로 처리하는 일은 다음과 같습니다.
 
 1. 기존 `uvicorn` / `log_generator` / `incident_shipper` / Vite 프로세스와 8000·5173 포트를 점유한 잔여 프로세스를 종료합니다.
 2. `backend/logs/dummy_raw.log`를 비웁니다. 이전 리허설 흔적이 제거됩니다.
-3. 생성기, FastAPI(reload 없음), Vite(5173 고정)를 **숨김 백그라운드**로 실행합니다. 출력은 `.demo-logs\`에 저장됩니다.
-4. 서버 포트가 실제로 응답하는 것을 확인한 뒤 **기본 브라우저로 `http://localhost:5173`** 을 엽니다.
-5. `✅ 시연 환경 준비 완료! 대시보드가 열리면 1~2분 대기 후 시나리오를 시작하세요.` 가 출력됩니다.
+3. `-ResetBlocks` 때문에 `backend\soar_blocks.json`(리허설 차단 이력)을 삭제합니다. 옵션 없이 실행하면 차단 이력이 유지되고, 남아 있는 건수가 노란 경고로 표시됩니다.
+4. 생성기, FastAPI(reload 없음), Vite(5173 고정)를 **숨김 백그라운드**로 실행합니다. 출력은 `.demo-logs\`에 저장됩니다.
+5. 서버 포트가 실제로 응답하는 것을 확인한 뒤 **기본 브라우저로 `http://localhost:5173`** 을 엽니다.
+6. `✅ 시연 환경 준비 완료! 대시보드가 열리면 1~2분 대기 후 시나리오를 시작하세요.` 가 출력됩니다.
 
 그다음 할 일:
 
@@ -125,6 +130,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 - [ ] `Real-time Traffic` 차트가 움직인다.
 - [ ] 터미널에 `attack.ps1` 명령이 Enter 직전 상태로 입력되어 있다.
 - [ ] `backend\ai_cache.json`이 존재한다(리허설 완료).
+- [ ] `start.ps1`을 `-ResetBlocks`로 실행했고, SOAR Playbooks의 `차단 완료 이력`이 비어 있다.
 
 ---
 
@@ -234,13 +240,18 @@ powershell -ExecutionPolicy Bypass -File .\attack.ps1
 3. 카드 하단의 빨간 **`방화벽 차단 (Block IP)`** 을 클릭합니다.
 
 👀 즉시 일어나는 변화:
-- 알람 카드가 목록에서 사라집니다.
+- 카드가 초록색으로 바뀌고 배지가 `BLOCKED`가 되며, 버튼이 비활성화된 **`이미 차단됨 (Blocked)`** 으로 바뀝니다. 카드는 처리 대기 알람 아래로 내려갑니다.
 - 초록 토스트가 뜹니다: `203.0.113.66 FortiGate 차단 정책이 자동 업데이트되었습니다.` / `SOAR Playbook 실행 완료 · Resolved`
 - 오른쪽 **`차단 완료 이력 (Resolved)`** 맨 위에 새 행이 추가됩니다: `SOAR-xxxxxxxxxx` · 차단 시각 · `203.0.113.66` · `FortiGate Block IP` · `×N · Apache · FortiGate` · `RESOLVED`
-- `N records`가 1 늘고, 메뉴 배지 숫자는 줄어듭니다.
+- `N records`가 1 늘고, 메뉴 배지 숫자(처리 대기 알람 수)는 줄어듭니다.
 
 > 🎤 "탐지부터 대응까지 클릭 한 번입니다. 차단 플레이북이 실행되면 감사 추적을 위한 대응 ID와 근거(피크 횟수, 탐지 벤더)가 이력에 남고,
-> 이미 차단된 IP는 공격이 계속 들어와도 알람이 다시 뜨지 않아 관제 요원의 알람 피로를 줄입니다."
+> 이미 차단된 IP는 공격이 계속 들어와도 새 경고 토스트를 띄우지 않아 관제 요원의 알람 피로를 줄입니다."
+
+▶ (선택, 10초) 브라우저에서 **F5**를 누릅니다. 차단 이력과 `이미 차단됨 (Blocked)` 카드가 그대로 남아 있습니다.
+
+> 🎤 "차단 상태는 백엔드에 파일로 영구 저장되기 때문에, 새로고침하거나 서버를 재시작해도 유지됩니다.
+> 같은 IP를 API로 강제로 다시 차단하려 해도 서버가 **HTTP 409 Conflict**로 거부해서 중복 플레이북 실행을 원천 차단합니다."
 
 > 🎤 (인프라 마비 방지) "자동 차단은 잘못 동작하면 오히려 자기 인프라를 마비시킬 수 있습니다.
 > 그래서 백엔드는 차단 요청을 받을 때 **루프백(127.0.0.1), 미지정 주소(0.0.0.0), 멀티캐스트, 예약 대역, 링크 로컬** 주소를 서버 단에서 거부합니다.
@@ -256,7 +267,7 @@ try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/response/blo
 
 1. ▶ 시퍼가 아직 돌고 있으면 터미널에서 **Ctrl + C**를 누릅니다. `■ interrupted by user`와 `done  shipped N lines (M threats)` 요약이 출력됩니다.
 
-   > 🎤 "공격자는 계속 시도했지만, 차단된 IP라서 더 이상 알람으로 올라오지 않습니다."
+   > 🎤 "공격자는 계속 시도했지만, 이미 차단된 IP라서 새 경고 없이 `Blocked` 상태로만 추적됩니다."
 
 2. ▶ 상단 메뉴 **`Dashboard`** 로 돌아가 정상화된 화면을 보여 줍니다.
 3. ▶ 발표가 끝나면 백그라운드 프로세스를 한 번에 정리합니다.
@@ -275,7 +286,7 @@ try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/response/blo
 |---|---|---|
 | 상단 오른쪽에 빨간 `연결 끊김 · 재시도 중` | 백엔드가 꺼졌거나 다른 포트로 접속함 | `start.ps1` 재실행, 주소창이 `localhost:5173`인지 확인 |
 | `start.ps1`이 `❌ 시연 환경 준비 실패` | 포트 점유, 의존성 누락 등 | 빨간 메시지에 적힌 `.demo-logs\*.err.log` 확인 후 재실행 |
-| 공격을 주입했는데 알람이 안 뜸 | 리허설에서 이미 차단한 IP가 백엔드 메모리에 남음 | `start.ps1` 재실행(차단 이력 초기화) → 브라우저 **F5** → `attack.ps1` |
+| `203.0.113.66` 카드가 처음부터 `이미 차단됨 (Blocked)` | 리허설 차단 이력이 `soar_blocks.json`에 남음 | `start.ps1 -ResetBlocks` 재실행 → 브라우저 **F5** → `attack.ps1` |
 | 차단 버튼이 회색 `Inactive (종료됨)` | 공격 로그가 1,000줄 윈도우 밖으로 밀려남 | `attack.ps1` 재실행 → 수 초 안에 `ACTIVE`로 복귀 |
 | AI 버튼 결과에 `캐시됨` 배지가 없고 느림 | 리허설 때 그 로그를 분석하지 않음 | 2~8초 기다리면 됨. 🎤 "실시간으로 Gemini가 분석 중입니다" |
 | `AI 분석 실패: Gemini 서버에 연결할 수 없습니다` | 현장 네트워크 단절 + 캐시 없음 | **리허설한 SQLi 로그로 바꿔서** 다시 클릭(캐시에서 0초) |
@@ -316,7 +327,7 @@ try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/response/blo
 
 ## 6. 향후 고도화 로드맵 (심사위원 어필)
 
-1. **SOAR 실연동:** 시뮬레이션 중인 차단 플레이북을 실제 FortiGate REST API(주소 객체 + 차단 정책) 호출로 연결하고, 차단 이력을 DB에 영구 저장합니다.
+1. **SOAR 실연동:** 시뮬레이션 중인 차단 플레이북을 실제 FortiGate REST API(주소 객체 + 차단 정책) 호출로 연결하고, 현재 JSON 파일에 영구 저장 중인 차단 이력을 DB로 옮깁니다.
 2. **MITRE ATT&CK 정밀화:** 벤더 단위 전술 매핑에서 페이로드·행위 시그니처 기반의 **기법(Technique ID) 단위 매핑**으로 고도화합니다.
 3. **실시간 수집 파이프라인:** 파일 폴링을 Syslog 수신과 메시지 큐 기반 스트리밍으로 확장해 다중 장비 환경을 지원합니다.
 

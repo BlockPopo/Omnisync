@@ -18,13 +18,18 @@
     # 시연 종료 후 백그라운드 프로세스만 정리
     powershell -ExecutionPolicy Bypass -File .\start.ps1 -Stop
 
+.EXAMPLE
+    # 리허설에서 차단한 IP/대응 이력(backend\soar_blocks.json)까지 초기화하고 시작 (본 시연 직전 권장)
+    powershell -ExecutionPolicy Bypass -File .\start.ps1 -ResetBlocks
+
 .NOTES
     "이 시스템에서 스크립트를 실행할 수 없으므로..." 오류가 나면 위처럼
     -ExecutionPolicy Bypass 로 실행하세요. 현재 터미널 세션에만 적용하려면 다음도 가능합니다.
         Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 #>
 param(
-    [switch]$Stop
+    [switch]$Stop,
+    [switch]$ResetBlocks
 )
 
 Set-StrictMode -Version Latest
@@ -37,6 +42,7 @@ $FrontendDir = Join-Path $RootDir 'frontend'
 $DemoLogDir = Join-Path $RootDir '.demo-logs'
 $PythonExe = Join-Path $BackendDir 'venv\Scripts\python.exe'
 $RawLogPath = Join-Path $BackendDir 'logs\dummy_raw.log'
+$SoarStorePath = Join-Path $BackendDir 'soar_blocks.json'
 
 $BackendPort = 8000
 $FrontendPort = 5173
@@ -128,6 +134,29 @@ function Clear-RawLog {
     throw "$RawLogPath 를 비우지 못했습니다. 파일을 열고 있는 프로그램을 닫고 다시 실행하세요."
 }
 
+function Get-PersistedBlockCount {
+    if (-not (Test-Path $SoarStorePath)) { return 0 }
+    try {
+        $store = Get-Content -LiteralPath $SoarStorePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        return @($store.blocked_ips.PSObject.Properties).Count
+    } catch {
+        return -1
+    }
+}
+
+function Sync-SoarBlockStore {
+    if ($ResetBlocks) {
+        Write-Step 'SOAR 차단 이력 초기화 (-ResetBlocks)'
+        Remove-Item -LiteralPath $SoarStorePath -Force -ErrorAction SilentlyContinue
+        Write-Detail "$SoarStorePath 삭제"
+        return
+    }
+    $blockCount = Get-PersistedBlockCount
+    if ($blockCount -gt 0) {
+        Write-Detail "⚠ 저장된 차단 IP ${blockCount}건이 유지됩니다. 리허설 이력을 지우려면 -ResetBlocks 로 실행하세요." Yellow
+    }
+}
+
 function Start-DemoProcess([string]$Name, [string]$FilePath, [string[]]$Arguments, [string]$WorkingDirectory) {
     $stdoutPath = Join-Path $DemoLogDir "$Name.out.log"
     $stderrPath = Join-Path $DemoLogDir "$Name.err.log"
@@ -172,6 +201,7 @@ try {
 
     Assert-Prerequisites
     Clear-RawLog
+    Sync-SoarBlockStore
     New-Item -ItemType Directory -Path $DemoLogDir -Force | Out-Null
 
     Write-Step 'log_generator.py 실행 (백그라운드)'

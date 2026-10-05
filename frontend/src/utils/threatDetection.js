@@ -46,10 +46,19 @@ export function collectMaliciousSourceIps(logs) {
   return maliciousIps
 }
 
-export function withAlertActivity(alerts, maliciousIps) {
+export function isActionableAlert(alert) {
+  return alert.isActive && !alert.isBlocked
+}
+
+function alertDisplayRank(alert) {
+  if (isActionableAlert(alert)) return 0
+  return alert.isBlocked ? 1 : 2
+}
+
+export function withAlertActivity(alerts, maliciousIps, blockedIps) {
   return alerts
-    .map((alert) => ({ ...alert, isActive: maliciousIps.has(alert.ip) }))
-    .sort((a, b) => Number(b.isActive) - Number(a.isActive) || b.lastSeenAt - a.lastSeenAt)
+    .map((alert) => ({ ...alert, isActive: maliciousIps.has(alert.ip), isBlocked: blockedIps.has(alert.ip) }))
+    .sort((a, b) => alertDisplayRank(a) - alertDisplayRank(b) || b.lastSeenAt - a.lastSeenAt)
 }
 
 export const MAX_TRACKED_ALERTS = 100

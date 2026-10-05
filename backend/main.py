@@ -8,7 +8,7 @@ Run the live log generator in another terminal:
 
 Endpoints:
     GET  http://127.0.0.1:8000/api/logs                -> {"logs": [...], "metrics": {...}}
-    POST http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: mark an alert IP as resolved
+    POST http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: block an alert IP once (409 if already blocked)
     GET  http://127.0.0.1:8000/api/response/history    -> SOAR response history (newest first)
     POST http://127.0.0.1:8000/api/analyze-threat      -> Gemini AI threat briefing for one log event
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
@@ -26,8 +26,7 @@ import logging
 import os
 import re
 import threading
-import uuid
-from collections import Counter, OrderedDict, deque
+from collections import Counter, OrderedDict
 from collections.abc import Callable, Hashable, Iterator
 from datetime import datetime, timedelta
 from logging.handlers import RotatingFileHandler
@@ -46,6 +45,7 @@ try:
 except ImportError:
     pass
 
+from soar_registry import BLOCK_POLICY, SOAR_STORE_PATH, AlreadyBlockedError, SoarBlockRegistry  # noqa: E402
 from threat_briefing import BriefingError, analyze_threat  # noqa: E402
 
 LOG_DIR = BACKEND_DIR / "logs"
@@ -67,11 +67,6 @@ FRONTEND_ORIGINS = [
 BLOCKED_ACTIONS = frozenset({"blocked", "dropped"})
 ALERT_BURST_THRESHOLD = 5
 TRAFFIC_TREND_SECONDS = 60
-MAX_RESOLVED_IPS = 10_000
-MAX_RESPONSE_HISTORY = 500
-BLOCK_PLAYBOOK = "FortiGate Block IP"
-BLOCK_POLICY = "FortiGate"
-
 logger = logging.getLogger("omnisync")
 
 FORTIGATE_PATTERN = re.compile(
@@ -298,43 +293,6 @@ class LogParser:
         return events
 
 
-class ResolvedIpRegistry:
-    """In-memory, size-capped store of SOAR responses (reset on server restart).
-
-    `snapshot()` feeds alert exclusion; `history()` keeps an audit trail of each response, newest first.
-    """
-
-    def __init__(self, capacity: int = MAX_RESOLVED_IPS, history_limit: int = MAX_RESPONSE_HISTORY) -> None:
-        self._ips = BoundedKeySet(capacity)
-        self._history: deque[dict] = deque(maxlen=history_limit)
-        self._history_lock = threading.Lock()
-
-    def add(self, ip: str, peak_count: int | None = None, vendors: list[str] | None = None) -> dict:
-        record = {
-            "response_id": f"SOAR-{uuid.uuid4().hex[:10].upper()}",
-            "ip": ip,
-            "playbook": BLOCK_PLAYBOOK,
-            "policy": BLOCK_POLICY,
-            "status": "resolved",
-            "resolved_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-            "peak_count": peak_count,
-            "vendors": vendors or [],
-        }
-        self._ips.add(ip)
-        with self._history_lock:
-            self._history.appendleft(record)
-        return record
-
-    def snapshot(self) -> frozenset[str]:
-        return self._ips.snapshot()
-
-    def history(self) -> list[dict]:
-        with self._history_lock:
-            return list(self._history)
-
-
-resolved_ips = ResolvedIpRegistry()
-
 
 def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str]) -> dict:
     blocked_events = [event for event in events if event.get("Action") in BLOCKED_ACTIONS]
@@ -448,6 +406,7 @@ def configure_logging() -> None:
 
 
 configure_logging()
+soar_registry = SoarBlockRegistry(SOAR_STORE_PATH)
 
 app = FastAPI(title="OmniSync API", version="0.2.0")
 app.add_middleware(
@@ -461,25 +420,34 @@ app.add_middleware(
 @app.get("/api/logs")
 def get_normalized_logs() -> dict:
     events = LogParser(RAW_LOG_PATH).parse_recent()
+    blocked_ips = soar_registry.snapshot()
     try:
-        metrics = compute_metrics(events, resolved_ips.snapshot())
+        metrics = compute_metrics(events, blocked_ips)
     except Exception:
         logger.exception("Metric aggregation failed; serving logs with empty metrics")
         metrics = empty_metrics()
+    blocked_in_window = sorted({event.get("Source_IP") for event in events} & blocked_ips)
     logger.debug("Served %d normalized event(s) from %s", len(events), RAW_LOG_PATH.name)
-    return {"logs": events, "metrics": metrics}
+    return {"logs": events, "metrics": metrics, "blocked_ips": blocked_in_window}
 
 
 @app.post("/api/response/block-ip")
 def block_ip(request: BlockIpRequest) -> dict:
-    record = resolved_ips.add(str(request.ip), request.peak_count, request.vendors)
+    try:
+        record = soar_registry.block(str(request.ip), request.peak_count, request.vendors)
+    except AlreadyBlockedError as error:
+        logger.info("Duplicate block request rejected for %s (already %s)", error.ip, error.response_id)
+        raise HTTPException(
+            status_code=409,
+            detail=f"이미 차단된 IP입니다: {error.ip} (대응 ID {error.response_id})",
+        ) from error
     logger.info("SOAR response %s: %s policy updated for %s", record["response_id"], BLOCK_POLICY, record["ip"])
     return record
 
 
 @app.get("/api/response/history")
 def get_response_history() -> dict:
-    return {"history": resolved_ips.history()}
+    return {"history": soar_registry.history()}
 
 
 @app.post("/api/analyze-threat")

@@ -10,7 +10,6 @@ import json
 import logging
 import os
 import threading
-import time
 from collections import OrderedDict
 from datetime import datetime
 from functools import lru_cache
@@ -18,6 +17,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
+
+from json_store import quarantine, read_versioned_document, write_document_atomic
 
 logger = logging.getLogger("omnisync.briefing")
 
@@ -28,7 +29,6 @@ MAX_ACTIONS = 5
 BRIEFING_CACHE_PATH = Path(__file__).resolve().parent / "ai_cache.json"
 BRIEFING_CACHE_SIZE = 500
 CACHE_FORMAT_VERSION = 1
-CACHE_REPLACE_ATTEMPTS = 5
 VOLATILE_LOG_FIELDS = frozenset({"Event_ID", "Timestamp"})
 
 RISK_LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
@@ -120,21 +120,11 @@ class FileBriefingCache:
 
     def _read_file(self) -> OrderedDict[str, CachedBriefing]:
         entries: OrderedDict[str, CachedBriefing] = OrderedDict()
-        try:
-            document = json.loads(self._path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
+        document = read_versioned_document(self._path, CACHE_FORMAT_VERSION, "Briefing cache")
+        if document is None:
             return entries
-        except (OSError, ValueError) as error:
-            self._quarantine(f"unreadable ({error})")
-            return entries
-
-        is_expected_format = (
-            isinstance(document, dict)
-            and document.get("version") == CACHE_FORMAT_VERSION
-            and isinstance(document.get("entries"), dict)
-        )
-        if not is_expected_format:
-            self._quarantine("unexpected format")
+        if not isinstance(document.get("entries"), dict):
+            quarantine(self._path, "Briefing cache", "has no entries object")
             return entries
 
         for key, raw_record in document["entries"].items():
@@ -147,33 +137,15 @@ class FileBriefingCache:
         logger.info("Loaded %d cached briefing(s) from %s", len(entries), self._path.name)
         return entries
 
-    def _quarantine(self, reason: str) -> None:
-        quarantine_path = self._path.with_name(f"{self._path.stem}.corrupt-{datetime.now():%Y%m%d%H%M%S}.json")
-        try:
-            self._path.replace(quarantine_path)
-            logger.warning("Briefing cache %s; moved to %s and starting empty", reason, quarantine_path.name)
-        except OSError as error:
-            logger.warning("Briefing cache %s and could not be moved aside: %s", reason, error)
-
     def _persist(self, entries: OrderedDict[str, CachedBriefing]) -> None:
         document = {
             "version": CACHE_FORMAT_VERSION,
             "entries": {key: record.model_dump() for key, record in entries.items()},
         }
-        temp_path = self._path.with_name(f"{self._path.name}.tmp")
         try:
-            temp_path.write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
-            for attempt in range(1, CACHE_REPLACE_ATTEMPTS + 1):
-                try:
-                    os.replace(temp_path, self._path)
-                    return
-                except PermissionError:
-                    if attempt == CACHE_REPLACE_ATTEMPTS:
-                        raise
-                    time.sleep(0.1 * attempt)
+            write_document_atomic(self._path, document)
         except OSError as error:
             logger.warning("Could not persist briefing cache (kept in memory): %s", error)
-            temp_path.unlink(missing_ok=True)
 
 
 briefing_cache = FileBriefingCache(BRIEFING_CACHE_PATH, BRIEFING_CACHE_SIZE)

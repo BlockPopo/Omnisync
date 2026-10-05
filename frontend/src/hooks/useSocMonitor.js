@@ -12,6 +12,27 @@ import {
 
 export const POLL_INTERVAL_MS = 2000
 const MAX_VISIBLE_TOASTS = 4
+const HTTP_CONFLICT = 409
+const EMPTY_IP_SET = new Set()
+
+function toIpSet(ips) {
+  return Array.isArray(ips) ? new Set(ips.filter((ip) => typeof ip === 'string')) : EMPTY_IP_SET
+}
+
+function isSameIpSet(a, b) {
+  return a.size === b.size && [...a].every((ip) => b.has(ip))
+}
+
+function withIp(ipSet, ip) {
+  return ipSet.has(ip) ? ipSet : new Set([...ipSet, ip])
+}
+
+function withoutIp(ipSet, ip) {
+  if (!ipSet.has(ip)) return ipSet
+  const next = new Set(ipSet)
+  next.delete(ip)
+  return next
+}
 
 /**
  * Owns everything that must survive page navigation: log polling, burst detection,
@@ -26,13 +47,24 @@ export function useSocMonitor() {
   const [criticalAlerts, setCriticalAlerts] = useState([])
   const [toasts, setToasts] = useState([])
   const [responseRevision, setResponseRevision] = useState(0)
+  const [serverBlockedIps, setServerBlockedIps] = useState(EMPTY_IP_SET)
+  const [locallyBlockedIps, setLocallyBlockedIps] = useState(EMPTY_IP_SET)
   const alertedIpsRef = useRef(new Set())
-  const resolvedIpsRef = useRef(new Set())
+  const pendingBlockIpsRef = useRef(new Set())
+
+  const blockedIps = useMemo(
+    () => (locallyBlockedIps.size === 0 ? serverBlockedIps : new Set([...serverBlockedIps, ...locallyBlockedIps])),
+    [serverBlockedIps, locallyBlockedIps],
+  )
+  const blockedIpsRef = useRef(blockedIps)
+  useEffect(() => {
+    blockedIpsRef.current = blockedIps
+  }, [blockedIps])
 
   const burstThreshold = resolveBurstThreshold(metrics?.alert_threshold)
   const alerts = useMemo(
-    () => withAlertActivity(criticalAlerts, collectMaliciousSourceIps(logs)),
-    [criticalAlerts, logs],
+    () => withAlertActivity(criticalAlerts, collectMaliciousSourceIps(logs), blockedIps),
+    [criticalAlerts, logs, blockedIps],
   )
 
   const dismissToast = useCallback((toastId) => {
@@ -44,18 +76,19 @@ export function useSocMonitor() {
   }, [])
 
   const registerCriticalAlerts = useCallback(
-    (latestLogs, threshold) => {
-      const bursts = detectBurstSources(latestLogs, threshold).filter((burst) => !resolvedIpsRef.current.has(burst.ip))
+    (latestLogs, threshold, knownBlockedIps) => {
+      const bursts = detectBurstSources(latestLogs, threshold)
       if (bursts.length === 0) return
 
       const detectedAt = Date.now()
       const newlyDetected = bursts.filter((burst) => !alertedIpsRef.current.has(burst.ip))
       newlyDetected.forEach((burst) => alertedIpsRef.current.add(burst.ip))
+      const toastWorthy = newlyDetected.filter((burst) => !knownBlockedIps.has(burst.ip))
 
       setCriticalAlerts((existingAlerts) => mergeCriticalAlerts(existingAlerts, bursts))
-      if (newlyDetected.length > 0) {
+      if (toastWorthy.length > 0) {
         pushToasts(
-          newlyDetected.map((burst) => ({
+          toastWorthy.map((burst) => ({
             id: `burst-${burst.ip}-${detectedAt}`,
             variant: 'burst',
             ip: burst.ip,
@@ -70,16 +103,23 @@ export function useSocMonitor() {
   const blockMaliciousIp = useCallback(
     async (alert) => {
       const { ip } = alert
-      resolvedIpsRef.current.add(ip)
-      setCriticalAlerts((existingAlerts) => existingAlerts.filter((existing) => existing.ip !== ip))
+      if (blockedIpsRef.current.has(ip) || pendingBlockIpsRef.current.has(ip)) return
+      pendingBlockIpsRef.current.add(ip)
+      setLocallyBlockedIps((current) => withIp(current, ip))
 
       try {
         await postBlockIp({ ip, peakCount: alert.peakCount, vendors: alert.vendors })
-        setResponseRevision((revision) => revision + 1)
         pushToasts([{ id: `block-${ip}-${Date.now()}`, variant: 'blockApplied', ip }])
       } catch (blockError) {
-        resolvedIpsRef.current.delete(ip)
-        pushToasts([{ id: `block-failed-${ip}-${Date.now()}`, variant: 'blockFailed', ip, reason: blockError.message }])
+        if (blockError.status === HTTP_CONFLICT) {
+          pushToasts([{ id: `block-duplicate-${ip}-${Date.now()}`, variant: 'blockDuplicate', ip, reason: blockError.message }])
+        } else {
+          setLocallyBlockedIps((current) => withoutIp(current, ip))
+          pushToasts([{ id: `block-failed-${ip}-${Date.now()}`, variant: 'blockFailed', ip, reason: blockError.message }])
+        }
+      } finally {
+        pendingBlockIpsRef.current.delete(ip)
+        setResponseRevision((revision) => revision + 1)
       }
     },
     [pushToasts],
@@ -96,11 +136,17 @@ export function useSocMonitor() {
         const payload = await fetchLogs(controller.signal)
         const latestLogs = Array.isArray(payload?.logs) ? payload.logs : []
         const latestMetrics = payload?.metrics ?? null
+        const latestBlockedIps = toIpSet(payload?.blocked_ips)
         setLogs((previousLogs) => reconcileLogs(previousLogs, latestLogs))
         setMetrics(latestMetrics)
+        setServerBlockedIps((current) => (isSameIpSet(current, latestBlockedIps) ? current : latestBlockedIps))
         setError(null)
         setLastSyncedAt(Date.now())
-        registerCriticalAlerts(latestLogs, resolveBurstThreshold(latestMetrics?.alert_threshold))
+        registerCriticalAlerts(
+          latestLogs,
+          resolveBurstThreshold(latestMetrics?.alert_threshold),
+          new Set([...latestBlockedIps, ...blockedIpsRef.current]),
+        )
       } catch (fetchError) {
         if (fetchError.name === 'AbortError') return
         setError(fetchError.message)

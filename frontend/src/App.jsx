@@ -3,10 +3,11 @@ import { Outlet } from 'react-router-dom'
 import GlobalNav from './components/GlobalNav.jsx'
 import ToastStack from './components/ToastStack.jsx'
 import { useSocMonitor } from './hooks/useSocMonitor.js'
+import { isActionableAlert } from './utils/threatDetection.js'
 
 function App() {
   const monitor = useSocMonitor()
-  const activeAlertCount = useMemo(() => monitor.alerts.filter((alert) => alert.isActive).length, [monitor.alerts])
+  const activeAlertCount = useMemo(() => monitor.alerts.filter(isActionableAlert).length, [monitor.alerts])
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-900 text-slate-300 [color-scheme:dark]">
