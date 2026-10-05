@@ -9,6 +9,8 @@ backend/logs/omnisync.log
 backend/logs/omnisync.log.*
 !backend/logs/real_incident_scenario.log
 .demo-logs/
+backend/ai_cache.json.tmp
+backend/ai_cache.corrupt-*.json
 
 .env
 .vscode/*

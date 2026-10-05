@@ -444,6 +444,7 @@ def configure_logging() -> None:
             ),
         ],
     )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 configure_logging()
