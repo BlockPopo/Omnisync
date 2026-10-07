@@ -14,7 +14,7 @@
 | 1:00 ~ 2:30 | 평시 관제 화면 | Dashboard | 카드·차트·MITRE 설명 |
 | 2:30 ~ 3:30 | **공격 발생** | 터미널 + Dashboard | `.\attack.ps1` 실행 |
 | 3:30 ~ 6:00 | **DFIR + AI 브리핑** (하이라이트) | Threat Logs → 모달 | `분석` → `✨ AI 위협 분석 요약` |
-| 6:00 ~ 7:30 | SOAR 자동 차단 | SOAR Playbooks | `방화벽 차단 (Block IP)` |
+| 6:00 ~ 7:30 | SOAR 자동 차단 | SOAR Playbooks | `방화벽 차단` → 버튼이 `차단 해제`로 바뀜 (해제는 누르지 않음) |
 | 7:30 ~ 8:00 | 시연 종료 | 터미널 | Ctrl+C → `.\start.ps1 -Stop` |
 | 8:00 ~ 10:00 | 로드맵 + 질의응답 | (슬라이드) | 6장의 로드맵 |
 
@@ -26,7 +26,9 @@
 
 | 구성 요소 | 실행 위치 | 역할 |
 |---|---|---|
-| FastAPI 백엔드 (`backend/main.py`) | `127.0.0.1:8000` | 로그 정규화(CEF), 메트릭, SOAR 차단, AI 분석 API |
+| FastAPI 백엔드 (`backend/main.py`) | `127.0.0.1:8000` | 로그 정규화(CEF), 메트릭, SOAR 차단·해제, 런타임 설정, AI 분석 API |
+| SOAR 저장소 (`backend/soar_blocks.json`) | 파일 | 차단 IP와 대응 이력. 해제해도 행은 남고 상태만 `unblocked` |
+| 런타임 설정 (`backend/runtime_config.json`) | 파일 | Settings에서 저장한 탐지 임계치·AI 모델. 없으면 기본값(5회, lite) |
 | AI 브리핑 모듈 (`backend/threat_briefing.py`) | 백엔드 내부 | Gemini(`google-genai` SDK) 호출, 스키마 검증, 파일 캐시 |
 | 영구 캐시 (`backend/ai_cache.json`) | 파일 | 분석 결과 저장 → 재시작·오프라인에도 즉시 응답 |
 | React 대시보드 (Vite) | `localhost:5173` | 2초 주기 폴링, 실시간 시각화 |
@@ -55,15 +57,15 @@
    ```
 
 3. 브라우저에서 상단 메뉴 **`Threat Logs`** 를 클릭하고, `Source IP 검색`에 `203.0.113.66`을 입력합니다.
-4. 아래 로그마다 행 오른쪽 **`분석`** 을 눌러 모달을 열고, **`✨ AI 위협 분석 요약`** 을 한 번씩 클릭합니다. 결과 카드가 뜨면 Esc로 닫습니다.
+4. Details 열은 핵심 3개 필드만 최대 2줄로 보여 주고 나머지는 `…`로 자릅니다. 아래 표의 문자열이 미리보기에 보이면 그 행입니다. 행 오른쪽 **`분석`** 을 눌러 모달을 열고, **`✨ AI 위협 분석 요약`** 을 한 번씩 클릭합니다. 결과 카드가 뜨면 Esc로 닫습니다. 전체 JSON은 모달 하단 **`Raw Log Data`** 에만 있습니다.
 
-   | 순서 | 찾을 로그 (Details) | 공격 유형 |
+   | 순서 | 미리보기에서 찾을 문자열 | 공격 유형 |
    |---|---|---|
-   | ① | Apache · `uri: /index.php?id=1'%20OR%20'1'='1` | **SQL Injection** (시연 메인) |
+   | ① | Apache · `uri: /index.php?id=1'` | **SQL Injection** (시연 메인) |
    | ② | Apache · `uri: /cgi-bin/../../../../etc/passwd` | **경로 탐색** (예비) |
-   | ③ | Apache · `uri: /wp-login.php` (POST, 401) | 인증 무차별 대입 |
-   | ④ | FortiGate · `threat_name: SQL.Injection` · action `dropped` | 방화벽 IPS 차단 |
-   | ⑤ | IP 검색을 지우고 Vendor `MS-Exchange` → `Urgent: Password Expiry` / `Invoice #9921` | 피싱 메일 |
+   | ③ | Apache · `uri: /wp-login.php` | 인증 무차별 대입 |
+   | ④ | FortiGate · `threat_name: SQL.Injection` | 방화벽 IPS 차단 (`dropped`) |
+   | ⑤ | IP 검색을 지우고 Vendor `MS-Exchange` → `subject: Urgent: Password Expiry` / `Invoice #9921` | 피싱 메일 |
    | ⑥ | IP 검색 `198.51.100.23` → `uri: /.env` | 민감 파일 정찰 |
 
 5. 확인 방법:
@@ -75,9 +77,9 @@
    powershell -ExecutionPolicy Bypass -File .\start.ps1 -Stop
    ```
 
-> **주의 0 (SOAR 차단 이력):** 차단 이력은 `backend\soar_blocks.json`에 **영구 저장**되므로 서버를 재시작해도 남습니다.
-> 리허설에서 `203.0.113.66`을 차단했다면, 발표 당일 그 카드가 처음부터 `이미 차단됨 (Blocked)` 상태로 나옵니다.
-> 그래서 발표 당일에는 반드시 `start.ps1 -ResetBlocks`로 시작합니다(1-4 참고). 이 옵션은 AI 캐시는 건드리지 않습니다.
+> **주의 0 (SOAR 차단 이력):** 차단·해제 이력은 `backend\soar_blocks.json`에 **영구 저장**되므로 서버를 재시작해도 남습니다.
+> 리허설에서 `203.0.113.66`을 차단했다면, 발표 당일 Dashboard 카드는 `이미 차단됨 (Blocked)`, SOAR 카드는 `BLOCKED`에 **`차단 해제 (Unblock)`** 버튼이 붙은 채로 시작합니다.
+> 그래서 발표 당일에는 반드시 `start.ps1 -ResetBlocks`로 시작합니다(1-4 참고). 이 옵션은 AI 캐시와 `runtime_config.json`은 건드리지 않습니다.
 
 > **주의 1:** 리허설 이후 `backend/.env`의 `GEMINI_MODEL`이나 AI 프롬프트(`threat_briefing.py`)를 바꾸면 캐시 키가 달라져서, 저장해 둔 결과가 쓰이지 않습니다. 바꿨다면 1-2를 다시 하세요.
 >
@@ -131,7 +133,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -ResetBlocks
 - [ ] 터미널에 `attack.ps1` 명령이 Enter 직전 상태로 입력되어 있다.
 - [ ] `backend\ai_cache.json`이 존재한다(리허설 완료).
 - [ ] `start.ps1`을 `-ResetBlocks`로 실행했고, SOAR Playbooks의 `차단 완료 이력`이 비어 있다.
-- [ ] `Settings`의 `적용 중` 표시가 **탐지 임계치 5회 · `gemini-3.5-flash-lite`** 이다. 시나리오 공격 IP는 차단 6건이라 임계치가 10회면 알람이 뜨지 않고, 모델을 바꾸면 리허설 AI 캐시를 쓰지 못합니다. `start.ps1` 출력에 노란 경고가 있으면 Settings에서 되돌리세요.
+- [ ] `Settings`의 `적용 중` 표시가 **탐지 임계치 5회 · `gemini-3.5-flash-lite`** 이다. 시나리오 공격 IP는 차단 6건이라 임계치가 10회면 알람이 뜨지 않고, 모델을 바꾸면 리허설 AI 캐시를 쓰지 못합니다. `start.ps1`이 `⚠ 임계치가 시나리오 공격의 차단 건수(6건)보다 높아…` 를 노란 글씨로 띄우면 Settings에서 5회로 되돌리세요. 발표 중에는 Settings를 바꾸지 않습니다.
 
 ---
 
@@ -194,9 +196,9 @@ powershell -ExecutionPolicy Bypass -File .\attack.ps1
 1. 상단 메뉴 **`Threat Logs`** 를 클릭합니다.
    - 지름길: Dashboard 알람 카드의 IP(`203.0.113.66`)를 클릭하면 이미 필터링된 상태로 열립니다.
 2. `Source IP 검색`에 `203.0.113.66`을 입력합니다. `N / M events` 숫자가 줄어듭니다.
-3. Vendor가 **`Apache`** 이고 Details의 `uri`가 **`/index.php?id=1'%20OR%20'1'='1`** 인 행을 찾습니다.
+3. Vendor가 **`Apache`** 이고 Details 미리보기의 `uri`가 **`/index.php?id=1'`** 로 시작하는 행을 찾습니다. 열은 2줄로 잘리므로 URI 끝이 `…`여도 그 행이 맞습니다.
    - 공격이 계속 들어오므로 행이 아래로 밀립니다. 보이면 바로 누르세요.
-   - 예비 로그는 `/cgi-bin/../../../../etc/passwd`입니다.
+   - 예비 로그는 미리보기에 `/cgi-bin/../../../../etc/passwd`가 보이는 행입니다.
 4. 그 행 맨 오른쪽의 **`분석`** 버튼을 클릭합니다. 모달 **`위협 분석 (Threat Analysis)`** 이 열립니다.
 
 👀 모달 상단에서 설명할 것:
@@ -205,7 +207,7 @@ powershell -ExecutionPolicy Bypass -File .\attack.ps1
 |---|---|
 | `Suspicious Payload (의심 페이로드)` (빨간 박스) | "정규화된 로그에서 악성 페이로드 원문을 자동으로 추출했습니다. `' OR '1'='1`, 전형적인 SQL 인젝션 인증 우회 구문입니다." |
 | 노란 `Hash:` 배지 | "페이로드의 SHA-256 해시입니다. 클릭 한 번으로 복사해 위협 인텔리전스(IOC)로 공유할 수 있습니다." |
-| `Raw Log Data (전체 원본 로그)` | "포렌식 근거가 되는 정규화된 CEF 원본 JSON 전체도 함께 보존해 보여 줍니다." |
+| `Raw Log Data (전체 원본 로그)` | "표에는 가독성을 위해 핵심 필드만 2줄로 보여 주고, 포렌식 근거가 되는 CEF JSON 전체는 여기서 확인합니다." |
 
 5. ▶ **`✨ AI 위협 분석 요약`** 버튼(보라~청록 그라데이션)을 클릭합니다.
 
@@ -241,18 +243,23 @@ powershell -ExecutionPolicy Bypass -File .\attack.ps1
 3. 카드 하단의 빨간 **`방화벽 차단 (Block IP)`** 을 클릭합니다.
 
 👀 즉시 일어나는 변화:
-- 카드가 초록색으로 바뀌고 배지가 `BLOCKED`가 되며, 버튼이 비활성화된 **`이미 차단됨 (Blocked)`** 으로 바뀝니다. 카드는 처리 대기 알람 아래로 내려갑니다.
+- 카드가 초록색으로 바뀌고 배지가 `BLOCKED`가 됩니다. 버튼은 **`차단 해제 (Unblock)`** 로 바뀝니다. 카드는 처리 대기 알람 아래로 내려갑니다.
 - 초록 토스트가 뜹니다: `203.0.113.66 FortiGate 차단 정책이 자동 업데이트되었습니다.` / `SOAR Playbook 실행 완료 · Resolved`
-- 오른쪽 **`차단 완료 이력 (Resolved)`** 맨 위에 새 행이 추가됩니다: `SOAR-xxxxxxxxxx` · 차단 시각 · `203.0.113.66` · `FortiGate Block IP` · `×N · Apache · FortiGate` · `RESOLVED`
+- 오른쪽 **`차단 완료 이력 (Resolved)`** 맨 위에 새 행이 추가됩니다: `SOAR-xxxxxxxxxx` · 차단 시각 · `203.0.113.66` · `FortiGate Block IP` · `×N · Apache · FortiGate` · `RESOLVED` · 행 끝 **`차단 해제 (Unblock)`**
 - `N records`가 1 늘고, 메뉴 배지 숫자(처리 대기 알람 수)는 줄어듭니다.
+- Dashboard로 돌아가면 같은 카드의 버튼은 비활성 **`이미 차단됨 (Blocked)`** 입니다. 해제는 SOAR 화면에서만 합니다.
 
 > 🎤 "탐지부터 대응까지 클릭 한 번입니다. 차단 플레이북이 실행되면 감사 추적을 위한 대응 ID와 근거(피크 횟수, 탐지 벤더)가 이력에 남고,
-> 이미 차단된 IP는 공격이 계속 들어와도 새 경고 토스트를 띄우지 않아 관제 요원의 알람 피로를 줄입니다."
+> 이미 차단된 IP는 공격이 계속 들어와도 새 경고 토스트를 띄우지 않아 관제 요원의 알람 피로를 줄입니다.
+> 오탐이면 카드나 이력의 차단 해제로 정책을 되돌리고, 이력 상태는 `UNBLOCKED`로 남습니다. 오늘은 차단을 유지한 채 넘어가겠습니다."
 
-▶ (선택, 10초) 브라우저에서 **F5**를 누릅니다. 차단 이력과 `이미 차단됨 (Blocked)` 카드가 그대로 남아 있습니다.
+▶ 해제를 실제로 눌러 보여 주지 마세요. 누르면 종료 멘트(이미 차단된 IP)와 어긋납니다.
+
+▶ (선택, 10초) 브라우저에서 **F5**를 누릅니다. SOAR 카드는 `BLOCKED`와 **`차단 해제`** 버튼, 이력은 `RESOLVED`로 그대로 남습니다.
 
 > 🎤 "차단 상태는 백엔드에 파일로 영구 저장되기 때문에, 새로고침하거나 서버를 재시작해도 유지됩니다.
-> 같은 IP를 API로 강제로 다시 차단하려 해도 서버가 **HTTP 409 Conflict**로 거부해서 중복 플레이북 실행을 원천 차단합니다."
+> 같은 IP를 API로 강제로 다시 차단하려 해도 서버가 **HTTP 409 Conflict**로 거부해서 중복 플레이북 실행을 원천 차단합니다.
+> 해제는 `DELETE /api/soar/block/{ip}`이며, 차단 목록에 없는 IP는 **404**입니다."
 
 > 🎤 (인프라 마비 방지) "자동 차단은 잘못 동작하면 오히려 자기 인프라를 마비시킬 수 있습니다.
 > 그래서 백엔드는 차단 요청을 받을 때 **루프백(127.0.0.1), 미지정 주소(0.0.0.0), 멀티캐스트, 예약 대역, 링크 로컬** 주소를 서버 단에서 거부합니다.
@@ -288,7 +295,7 @@ try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/response/blo
 | 상단 오른쪽에 빨간 `연결 끊김 · 재시도 중` | 백엔드가 꺼졌거나 다른 포트로 접속함 | `start.ps1` 재실행, 주소창이 `localhost:5173`인지 확인 |
 | `start.ps1`이 `❌ 시연 환경 준비 실패` | 포트 점유, 의존성 누락 등 | 빨간 메시지에 적힌 `.demo-logs\*.err.log` 확인 후 재실행 |
 | 공격을 주입했는데 `203.0.113.66` 알람이 안 뜸 | Settings의 탐지 임계치가 10회로 저장됨 | `Settings` → `5회` → `설정 저장 (Save Changes)` → 2초 안에 알람 등록 |
-| `203.0.113.66` 카드가 처음부터 `이미 차단됨 (Blocked)` | 리허설 차단 이력이 `soar_blocks.json`에 남음 | `start.ps1 -ResetBlocks` 재실행 → 브라우저 **F5** → `attack.ps1` |
+| `203.0.113.66` 카드가 처음부터 `BLOCKED`이거나 Dashboard에서 `이미 차단됨` | 리허설 차단 이력이 `soar_blocks.json`에 남음 | `start.ps1 -ResetBlocks` 재실행 → 브라우저 **F5** → `attack.ps1` |
 | 차단 버튼이 회색 `Inactive (종료됨)` | 공격 로그가 1,000줄 윈도우 밖으로 밀려남 | `attack.ps1` 재실행 → 수 초 안에 `ACTIVE`로 복귀 |
 | AI 버튼 결과에 `캐시됨` 배지가 없고 느림 | 리허설 때 그 로그를 분석하지 않음 | 2~8초 기다리면 됨. 🎤 "실시간으로 Gemini가 분석 중입니다" |
 | `AI 분석 실패: Gemini 서버에 연결할 수 없습니다` | 현장 네트워크 단절 + 캐시 없음 | **리허설한 SQLi 로그로 바꿔서** 다시 클릭(캐시에서 0초) |
@@ -324,12 +331,13 @@ try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/response/blo
 
 - **SDK:** 공식 최신 `google-genai`(`genai.Client`)를 사용합니다.
 - **장애 처리:** 할당량 초과(429), 응답 시간 초과(504), 네트워크 단절(503), 키·모델 오류를 모두 한국어 메시지로 바꿔 돌려주고, 어떤 오류가 나도 서버는 계속 동작합니다.
+- **그 밖의 운영 API:** `POST /api/response/block-ip`(중복은 409), `DELETE /api/soar/block/{ip}`(없으면 404), `GET /api/response/history`, `GET`·`PUT /api/settings`(임계치 3/5/10, 허용된 Gemini 모델만 저장). 설정은 저장에 성공한 뒤에만 메모리에 반영됩니다.
 
 ---
 
 ## 6. 향후 고도화 로드맵 (심사위원 어필)
 
-1. **SOAR 실연동:** 시뮬레이션 중인 차단 플레이북을 실제 FortiGate REST API(주소 객체 + 차단 정책) 호출로 연결하고, 현재 JSON 파일에 영구 저장 중인 차단 이력을 DB로 옮깁니다.
+1. **SOAR 실연동:** 차단·해제는 이미 동작하고 JSON 파일에 영구 저장됩니다. 다음 단계는 이 플레이북을 실제 FortiGate REST API(주소 객체 + 차단 정책) 호출로 연결하고, 이력을 DB로 옮기는 것입니다.
 2. **MITRE ATT&CK 정밀화:** 벤더 단위 전술 매핑에서 페이로드·행위 시그니처 기반의 **기법(Technique ID) 단위 매핑**으로 고도화합니다.
 3. **실시간 수집 파이프라인:** 파일 폴링을 Syslog 수신과 메시지 큐 기반 스트리밍으로 확장해 다중 장비 환경을 지원합니다.
 
