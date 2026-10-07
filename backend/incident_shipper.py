@@ -36,7 +36,11 @@ COMMENT_PREFIX = "#"
 FORTIGATE_TIME_PATTERN = re.compile(r"date=\d{4}-\d{2}-\d{2}\s+time=\d{2}:\d{2}:\d{2}")
 EXCHANGE_TIME_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?=\s+MS-Exchange:)")
 APACHE_TIME_PATTERN = re.compile(r"\[\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4}\]")
-THREAT_PATTERN = re.compile(r'action=(?:blocked|dropped|deny)|Status="Dropped"|"\s+(?:401|403)\b', re.IGNORECASE)
+THREAT_PATTERN = re.compile(
+    r'\baction="?(?:blocked|dropped|deny)\b|\bStatus="(?:Dropped|Quarantined)"|HTTP/[\d.]+"\s+(?:401|403)\b', re.IGNORECASE
+)
+KEY_VALUE_PATTERN = re.compile(r'(\w+)=(?:"((?:[^"\\]|\\.)*)"|(\S+))')
+APACHE_SUMMARY_PATTERN = re.compile(r'^(?P<ip>\S+) .*?"(?P<request>(?:[^"\\]|\\.)*)" (?P<status>\d{3})(?: \S+ "(?:[^"\\]|\\.)*" "(?P<agent>[^"/ ]*)')
 
 
 class Style:
@@ -117,8 +121,30 @@ def append_line(target_path: Path, line: str) -> None:
         log_file.write(f"{line}\n")
 
 
-def preview(line: str) -> str:
-    return line if len(line) <= PREVIEW_LENGTH else f"{line[:PREVIEW_LENGTH - 3]}..."
+def key_values(line: str) -> dict[str, str]:
+    return {key: quoted or bare for key, quoted, bare in KEY_VALUE_PATTERN.findall(line)}
+
+
+def summarize(line: str, vendor: str) -> str:
+    """One-glance summary of the long native log line for the presenter's terminal."""
+    if vendor == "FortiGate":
+        fields = key_values(line)
+        verdict = fields.get("attack") or fields.get("app", "")
+        return f"{fields.get('srcip')} -> {fields.get('dstip')}:{fields.get('dstport')} {fields.get('action')} {verdict}"
+    if vendor == "MS-Exchange":
+        fields = key_values(line)
+        return f"{fields.get('Status')} {fields.get('Sender')} \"{fields.get('Subject')}\" {fields.get('AttachmentName', '')}"
+    if vendor == "Apache" and (match := APACHE_SUMMARY_PATTERN.search(line)):
+        return f"{match['ip']} \"{match['request']}\" {match['status']} {match['agent'] or ''}"
+    return line
+
+
+def preview(line: str, vendor: str) -> str:
+    try:
+        summary = summarize(line, vendor).strip()
+    except (KeyError, TypeError, ValueError):
+        summary = line
+    return summary if len(summary) <= PREVIEW_LENGTH else f"{summary[:PREVIEW_LENGTH - 3]}..."
 
 
 def format_stream_line(position: int, total: int, line: str, delay: float) -> str:
@@ -128,7 +154,7 @@ def format_stream_line(position: int, total: int, line: str, delay: float) -> st
     clock = paint(datetime.now().strftime("%H:%M:%S"), Style.DIM)
     vendor_tag = paint(f"{vendor:<11}", Style.BOLD, *VENDOR_STYLES[vendor])
     threat_tag = paint(" THREAT ", Style.BOLD, Style.WHITE, Style.ON_RED) if is_threat else paint("  OK    ", Style.GREEN)
-    body = paint(preview(line), Style.RED if is_threat else Style.WHITE)
+    body = paint(preview(line, vendor), Style.RED if is_threat else Style.WHITE)
     next_delay = paint(f"+{delay:.2f}s", Style.DIM)
     return f"{clock} {counter} {paint('Streaming:', Style.BOLD, Style.CYAN)} {vendor_tag} {threat_tag} {body} {next_delay}"
 

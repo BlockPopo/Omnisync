@@ -1,12 +1,13 @@
-# OmniSync incident scenario (temporary test data - replace with real incident logs)
+# OmniSync incident scenario: phishing -> recon -> web attack burst -> infected host C2 beacon
 # Blank lines and lines starting with '#' are skipped by incident_shipper.py
-2026-09-28 02:13:05 MS-Exchange: Subject="Password Expired", Sender="it-support@micr0soft-login.com", Status="Dropped"
-2026-09-28 02:13:41 MS-Exchange: Subject="Invoice Overdue - Action Required", Sender="billing@paypa1-secure.net", Status="Delivered"
-198.51.100.23 - - [28/Sep/2026:02:14:11 +0900] "GET /.env HTTP/1.1" 404
-203.0.113.66 - - [28/Sep/2026:02:15:02 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403
-date=2026-09-28 time=02:15:04 devname="FortiGate" srcip=203.0.113.66 action=blocked
-203.0.113.66 - - [28/Sep/2026:02:15:07 +0900] "POST /wp-login.php HTTP/1.1" 401
-date=2026-09-28 time=02:15:09 devname="FortiGate" srcip=203.0.113.66 action=blocked
-203.0.113.66 - - [28/Sep/2026:02:15:12 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403
-date=2026-09-28 time=02:15:15 devname="FortiGate" srcip=203.0.113.66 action=blocked
-date=2026-09-28 time=02:16:30 devname="FortiGate" srcip=10.20.30.40 action=allowed
+2026-09-28 02:13:05 MS-Exchange: MessageId="<9F3A1C7E52B84D06A1E2C3F4@paypal-update-info.com>", Direction="Inbound", ClientIp="185.234.219.44", Sender="admin@paypal-update-info.com", Recipient="s.park@omnisync.io", Subject="Urgent: Password Expiry", AttachmentName="Account_Verify.html", SpamScore="9.4", Verdict="Phish", SizeKB="48", Status="Quarantined"
+2026-09-28 02:13:41 MS-Exchange: MessageId="<4D7E21B90C3A45F8B6D1E0A2@invoice-docusign.net>", Direction="Inbound", ClientIp="193.42.33.17", Sender="billing@invoice-docusign.net", Recipient="j.kim@omnisync.io", Subject="Invoice #9921", AttachmentName="report.xlsm", SpamScore="4.8", Verdict="Suspicious", SizeKB="212", Status="Delivered"
+198.51.100.23 - - [28/Sep/2026:02:14:11 +0900] "GET /.env HTTP/1.1" 404 320 "-" "python-requests/2.25.1" 10083
+203.0.113.66 - - [28/Sep/2026:02:15:02 +0900] "GET /index.php?id=1'%20OR%20'1'='1 HTTP/1.1" 403 188 "-" "sqlmap/1.5#stable (http://sqlmap.org)" 7913
+date=2026-09-28 time=02:15:04 devname="FG-200F-HQ" devid="FG200FT921904217" logid="0419016384" type="utm" subtype="ips" eventtype="signature" level="alert" vd="root" severity="critical" srcip=203.0.113.66 srcport=63103 dstip=172.16.10.20 dstport=443 policyid=12 proto=6 action="dropped" service="HTTPS" app="HTTPS" attack="SQL.Injection" attackid=16203 threatcat="Web Application Attack"
+203.0.113.66 - - [28/Sep/2026:02:15:07 +0900] "POST /wp-login.php HTTP/1.1" 401 293 "-" "python-requests/2.25.1" 12428 "log=admin&pwd=P%40ssw0rd123&wp-submit=Log+In"
+date=2026-09-28 time=02:15:09 devname="FG-200F-HQ" devid="FG200FT921904217" logid="0419016384" type="utm" subtype="ips" eventtype="signature" level="alert" vd="root" severity="high" srcip=203.0.113.66 srcport=60930 dstip=172.16.10.20 dstport=443 policyid=12 proto=6 action="dropped" service="HTTPS" app="HTTPS" attack="WordPress.Login.Brute.Force" attackid=50804 threatcat="Brute Force"
+203.0.113.66 - - [28/Sep/2026:02:15:12 +0900] "GET /cgi-bin/../../../../etc/passwd HTTP/1.1" 403 230 "-" "curl/7.68.0" 11893
+date=2026-09-28 time=02:15:15 devname="FG-200F-HQ" devid="FG200FT921904217" logid="0419016384" type="utm" subtype="ips" eventtype="signature" level="alert" vd="root" severity="critical" srcip=203.0.113.66 srcport=34549 dstip=172.16.10.20 dstport=443 policyid=12 proto=6 action="dropped" service="HTTPS" app="HTTPS" attack="Apache.HTTP.Server.cgi-bin.Path.Traversal" attackid=12089 threatcat="Web Application Attack"
+date=2026-09-28 time=02:16:30 devname="FG-200F-HQ" devid="FG200FT921904217" logid="0000000013" type="traffic" subtype="forward" level="notice" vd="root" srcip=10.20.30.40 srcport=31347 dstip=142.250.196.110 dstport=443 policyid=1 proto=6 action="accept" service="HTTPS" app="HTTPS" duration=67 sentbyte=44795 rcvdbyte=1689740
+date=2026-09-28 time=02:16:42 devname="FG-200F-HQ" devid="FG200FT921904217" logid="0419016385" type="utm" subtype="ips" eventtype="botnet" level="alert" vd="root" severity="critical" srcip=10.20.30.40 srcport=43656 dstip=91.92.240.77 dstport=4444 policyid=1 proto=6 action="dropped" service="HTTPS" app="Cobalt.Strike.Beacon" attack="Botnet.C2" threatcat="Botnet C&C"

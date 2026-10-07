@@ -22,7 +22,6 @@ from json_store import quarantine, read_versioned_document, write_document_atomi
 
 logger = logging.getLogger("omnisync.briefing")
 
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_TIMEOUT_SECONDS = 30
 MAX_ACTIONS = 5
 
@@ -151,10 +150,6 @@ class FileBriefingCache:
 briefing_cache = FileBriefingCache(BRIEFING_CACHE_PATH, BRIEFING_CACHE_SIZE)
 
 
-def gemini_model_name() -> str:
-    return os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
-
-
 def neutralize_evidence_tags(text: str) -> str:
     for tag in EVIDENCE_TAGS:
         text = text.replace(f"<{tag}>", f"&lt;{tag}&gt;").replace(f"</{tag}>", f"&lt;/{tag}&gt;")
@@ -196,7 +191,7 @@ def api_error_to_briefing_error(error: Exception, model_name: str) -> BriefingEr
     if code in (401, 403) or (code == 400 and "api key" in message.lower()):
         return BriefingError(502, "Gemini API 키가 유효하지 않거나 권한이 없습니다.")
     if code == 404:
-        return BriefingError(502, f"Gemini 모델 '{model_name}'을(를) 사용할 수 없습니다. GEMINI_MODEL을 확인하세요.")
+        return BriefingError(502, f"Gemini 모델 '{model_name}'을(를) 사용할 수 없습니다. Settings에서 다른 AI 모델을 선택하세요.")
     if isinstance(code, int) and code >= 500:
         return BriefingError(502, "Gemini 서버에 일시적인 오류가 발생했습니다. 다시 시도하세요.")
     logger.warning("Gemini API error (%s): %s", code, message)
@@ -237,8 +232,7 @@ def request_gemini_briefing(model_name: str, api_key: str, prompt: str) -> Threa
     return briefing
 
 
-def analyze_threat(log_event: dict[str, Any], payload: str) -> dict:
-    model_name = gemini_model_name()
+def analyze_threat(log_event: dict[str, Any], payload: str, model_name: str) -> dict:
     cache_key = briefing_cache_key(model_name, log_event, payload)
     if cached := briefing_cache.get(cache_key):
         return {"briefing": cached.briefing.model_dump(), "model": cached.model, "cached": True}

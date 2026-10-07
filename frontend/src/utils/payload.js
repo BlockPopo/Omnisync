@@ -1,6 +1,6 @@
 const PAYLOAD_FIELDS_BY_VENDOR = {
-  Apache: ['uri'],
-  'MS-Exchange': ['subject', 'sender'],
+  Apache: ['request_body', 'uri'],
+  'MS-Exchange': ['attachment_name', 'subject', 'sender'],
 }
 
 export function extractSuspiciousPayload(log) {

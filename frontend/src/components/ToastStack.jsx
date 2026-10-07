@@ -90,10 +90,44 @@ const TOAST_VARIANTS = {
     ),
     renderDetail: (toast) => toast.reason ?? '네트워크 상태를 확인하세요',
   },
+  settingsSaved: {
+    role: 'status',
+    placement: 'top',
+    border: 'border-l-cyan-500',
+    icon: 'text-cyan-400',
+    timer: 'bg-cyan-500/60',
+    iconPath: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8 12.5l2.5 2.5L16 9.5" />
+      </>
+    ),
+    renderMessage: () => '설정이 저장되어 즉시 적용되었습니다.',
+    renderDetail: (toast) => toast.summary,
+  },
 }
 
-function Toast({ toast, onDismiss }) {
-  const variant = TOAST_VARIANTS[toast.variant] ?? TOAST_VARIANTS.burst
+const TOAST_PLACEMENTS = {
+  top: {
+    label: '시스템 알림',
+    container: 'top-16 inset-x-0 items-center px-4',
+    toastWidth: 'w-[26rem]',
+    enterAnimation: 'animate-toast-drop',
+  },
+  corner: {
+    label: '알림',
+    container: 'bottom-4 right-4 sm:bottom-6 sm:right-6',
+    toastWidth: 'w-80',
+    enterAnimation: 'animate-toast-in',
+  },
+}
+
+function toastVariant(toast) {
+  return TOAST_VARIANTS[toast.variant] ?? TOAST_VARIANTS.burst
+}
+
+function Toast({ toast, onDismiss, placement }) {
+  const variant = toastVariant(toast)
   const [isHovered, setIsHovered] = useState(false)
   const [isFocusWithin, setIsFocusWithin] = useState(false)
   const isPaused = isHovered || isFocusWithin
@@ -112,7 +146,7 @@ function Toast({ toast, onDismiss }) {
       onMouseLeave={() => setIsHovered(false)}
       onFocus={() => setIsFocusWithin(true)}
       onBlur={handleBlur}
-      className={`pointer-events-auto relative w-80 max-w-[calc(100vw-2rem)] animate-toast-in overflow-hidden rounded-md border border-l-[3px] border-slate-700 bg-slate-900/95 shadow-xl shadow-black/40 backdrop-blur transition-colors duration-200 hover:border-slate-600 ${variant.border}`}
+      className={`pointer-events-auto relative ${placement.toastWidth} max-w-[calc(100vw-2rem)] ${placement.enterAnimation} overflow-hidden rounded-md border border-l-[3px] border-slate-700 bg-slate-900/95 shadow-xl shadow-black/40 backdrop-blur transition-colors duration-200 hover:border-slate-600 ${variant.border}`}
     >
       <div className="flex items-start gap-3 px-4 py-3">
         <svg
@@ -151,13 +185,19 @@ function Toast({ toast, onDismiss }) {
 }
 
 function ToastStack({ toasts, onDismiss }) {
-  return (
-    <section aria-label="알림" className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col gap-2 sm:bottom-6 sm:right-6">
-      {toasts.map((toast) => (
-        <Toast key={toast.id} toast={toast} onDismiss={onDismiss} />
-      ))}
+  return Object.entries(TOAST_PLACEMENTS).map(([placementKey, placement]) => (
+    <section
+      key={placementKey}
+      aria-label={placement.label}
+      className={`pointer-events-none fixed z-40 flex flex-col gap-2 ${placement.container}`}
+    >
+      {toasts
+        .filter((toast) => (toastVariant(toast).placement ?? 'corner') === placementKey)
+        .map((toast) => (
+          <Toast key={toast.id} toast={toast} onDismiss={onDismiss} placement={placement} />
+        ))}
     </section>
-  )
+  ))
 }
 
 export default memo(ToastStack)

@@ -75,6 +75,20 @@ export function useSocMonitor() {
     setToasts((currentToasts) => [...currentToasts, ...newToasts].slice(-MAX_VISIBLE_TOASTS))
   }, [])
 
+  const notify = useCallback((toast) => pushToasts([{ id: `${toast.variant}-${Date.now()}`, ...toast }]), [pushToasts])
+
+  useEffect(() => {
+    setCriticalAlerts((currentAlerts) => {
+      const keptAlerts = currentAlerts.filter(
+        (alert) => alert.peakCount >= burstThreshold || blockedIpsRef.current.has(alert.ip),
+      )
+      if (keptAlerts.length === currentAlerts.length) return currentAlerts
+      const keptIps = new Set(keptAlerts.map((alert) => alert.ip))
+      currentAlerts.forEach((alert) => keptIps.has(alert.ip) || alertedIpsRef.current.delete(alert.ip))
+      return keptAlerts
+    })
+  }, [burstThreshold])
+
   const registerCriticalAlerts = useCallback(
     (latestLogs, threshold, knownBlockedIps) => {
       const bursts = detectBurstSources(latestLogs, threshold)
@@ -180,6 +194,7 @@ export function useSocMonitor() {
     responseRevision,
     toasts,
     dismissToast,
+    notify,
   }
 }
 

@@ -43,6 +43,8 @@ $DemoLogDir = Join-Path $RootDir '.demo-logs'
 $PythonExe = Join-Path $BackendDir 'venv\Scripts\python.exe'
 $RawLogPath = Join-Path $BackendDir 'logs\dummy_raw.log'
 $SoarStorePath = Join-Path $BackendDir 'soar_blocks.json'
+$RuntimeConfigPath = Join-Path $BackendDir 'runtime_config.json'
+$ScenarioBlockedEventsPerIp = 6
 
 $BackendPort = 8000
 $FrontendPort = 5173
@@ -157,6 +159,20 @@ function Sync-SoarBlockStore {
     }
 }
 
+function Show-RuntimeSettings {
+    if (-not (Test-Path $RuntimeConfigPath)) { return }
+    try {
+        $settings = (Get-Content -LiteralPath $RuntimeConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json).settings
+    } catch {
+        Write-Detail "⚠ $RuntimeConfigPath 를 읽지 못했습니다. 서버가 기본값으로 시작합니다." Yellow
+        return
+    }
+    Write-Detail "저장된 런타임 설정: 탐지 임계치 $($settings.alert_threshold)회 · AI 모델 $($settings.ai_model)"
+    if ([int]$settings.alert_threshold -gt $ScenarioBlockedEventsPerIp) {
+        Write-Detail "⚠ 임계치가 시나리오 공격의 차단 건수(${ScenarioBlockedEventsPerIp}건)보다 높아 중요 알람이 뜨지 않습니다. Settings에서 5회 이하로 바꾸세요." Yellow
+    }
+}
+
 function Start-DemoProcess([string]$Name, [string]$FilePath, [string[]]$Arguments, [string]$WorkingDirectory) {
     $stdoutPath = Join-Path $DemoLogDir "$Name.out.log"
     $stderrPath = Join-Path $DemoLogDir "$Name.err.log"
@@ -202,6 +218,7 @@ try {
     Assert-Prerequisites
     Clear-RawLog
     Sync-SoarBlockStore
+    Show-RuntimeSettings
     New-Item -ItemType Directory -Path $DemoLogDir -Force | Out-Null
 
     Write-Step 'log_generator.py 실행 (백그라운드)'

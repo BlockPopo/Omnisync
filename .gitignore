@@ -12,6 +12,7 @@ backend/logs/omnisync.log.*
 backend/*.json.tmp
 backend/*.corrupt-*.json
 backend/soar_blocks.json
+backend/runtime_config.json
 
 .env
 .vscode/*

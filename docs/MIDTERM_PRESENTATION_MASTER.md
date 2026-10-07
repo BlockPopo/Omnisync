@@ -131,6 +131,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -ResetBlocks
 - [ ] 터미널에 `attack.ps1` 명령이 Enter 직전 상태로 입력되어 있다.
 - [ ] `backend\ai_cache.json`이 존재한다(리허설 완료).
 - [ ] `start.ps1`을 `-ResetBlocks`로 실행했고, SOAR Playbooks의 `차단 완료 이력`이 비어 있다.
+- [ ] `Settings`의 `적용 중` 표시가 **탐지 임계치 5회 · `gemini-3.5-flash-lite`** 이다. 시나리오 공격 IP는 차단 6건이라 임계치가 10회면 알람이 뜨지 않고, 모델을 바꾸면 리허설 AI 캐시를 쓰지 못합니다. `start.ps1` 출력에 노란 경고가 있으면 Settings에서 되돌리세요.
 
 ---
 
@@ -286,6 +287,7 @@ try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/response/blo
 |---|---|---|
 | 상단 오른쪽에 빨간 `연결 끊김 · 재시도 중` | 백엔드가 꺼졌거나 다른 포트로 접속함 | `start.ps1` 재실행, 주소창이 `localhost:5173`인지 확인 |
 | `start.ps1`이 `❌ 시연 환경 준비 실패` | 포트 점유, 의존성 누락 등 | 빨간 메시지에 적힌 `.demo-logs\*.err.log` 확인 후 재실행 |
+| 공격을 주입했는데 `203.0.113.66` 알람이 안 뜸 | Settings의 탐지 임계치가 10회로 저장됨 | `Settings` → `5회` → `설정 저장 (Save Changes)` → 2초 안에 알람 등록 |
 | `203.0.113.66` 카드가 처음부터 `이미 차단됨 (Blocked)` | 리허설 차단 이력이 `soar_blocks.json`에 남음 | `start.ps1 -ResetBlocks` 재실행 → 브라우저 **F5** → `attack.ps1` |
 | 차단 버튼이 회색 `Inactive (종료됨)` | 공격 로그가 1,000줄 윈도우 밖으로 밀려남 | `attack.ps1` 재실행 → 수 초 안에 `ACTIVE`로 복귀 |
 | AI 버튼 결과에 `캐시됨` 배지가 없고 느림 | 리허설 때 그 로그를 분석하지 않음 | 2~8초 기다리면 됨. 🎤 "실시간으로 Gemini가 분석 중입니다" |

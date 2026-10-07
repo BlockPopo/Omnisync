@@ -45,3 +45,15 @@ export async function fetchResponseHistory(signal) {
   const payload = await requestJson('/api/response/history', { signal })
   return Array.isArray(payload?.history) ? payload.history : []
 }
+
+export function fetchRuntimeSettings(signal) {
+  return requestJson('/api/settings', { signal })
+}
+
+export function putRuntimeSettings({ alertThreshold, aiModel }) {
+  return requestJson('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ alert_threshold: alertThreshold, ai_model: aiModel }),
+  })
+}

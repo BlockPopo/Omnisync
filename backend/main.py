@@ -11,12 +11,14 @@ Endpoints:
     POST http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: block an alert IP once (409 if already blocked)
     GET  http://127.0.0.1:8000/api/response/history    -> SOAR response history (newest first)
     POST http://127.0.0.1:8000/api/analyze-threat      -> Gemini AI threat briefing for one log event
+    GET  http://127.0.0.1:8000/api/settings            -> runtime settings + selectable options
+    PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json and apply immediately
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
 
 Environment (backend/.env is loaded automatically, see .env.example):
     OMNISYNC_ALLOWED_ORIGINS   comma-separated CORS origins (default: Vite dev server on :5173)
     GEMINI_API_KEY             Google Gemini API key for /api/analyze-threat
-    GEMINI_MODEL               Gemini model name (default: gemini-3.5-flash-lite)
+    GEMINI_MODEL               initial Gemini model until one is saved from Settings (default: gemini-3.5-flash-lite)
 """
 
 import hashlib
@@ -45,6 +47,7 @@ try:
 except ImportError:
     pass
 
+from runtime_config import RUNTIME_CONFIG_PATH, RuntimeConfigStore, RuntimeSettings  # noqa: E402
 from soar_registry import BLOCK_POLICY, SOAR_STORE_PATH, AlreadyBlockedError, SoarBlockRegistry  # noqa: E402
 from threat_briefing import BriefingError, analyze_threat  # noqa: E402
 
@@ -64,26 +67,111 @@ FRONTEND_ORIGINS = [
     for origin in os.getenv("OMNISYNC_ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
     if origin.strip()
 ]
-BLOCKED_ACTIONS = frozenset({"blocked", "dropped"})
-ALERT_BURST_THRESHOLD = 5
+BLOCKED_ACTIONS = frozenset({"blocked", "dropped", "quarantined"})
 TRAFFIC_TREND_SECONDS = 60
 logger = logging.getLogger("omnisync")
 
-FORTIGATE_PATTERN = re.compile(
-    r'date=(?P<date>\d{4}-\d{2}-\d{2})\s+time=(?P<time>\d{2}:\d{2}:\d{2})\s+'
-    r'devname="(?P<devname>[^"]+)"\s+srcip=(?P<srcip>\d{1,3}(?:\.\d{1,3}){3})\s+'
-    r'action=(?P<action>\w+)'
-)
+QUOTED = r'"(?:[^"\\]|\\.)*"'
+KEY_VALUE_PATTERN = re.compile(rf"(\w+)=({QUOTED}|\S+)")
+ESCAPED_CHAR_PATTERN = re.compile(r"\\(.)")
+
+FORTIGATE_PATTERN = re.compile(r"^date=(?P<date>\d{4}-\d{2}-\d{2})\s+time=(?P<time>\d{2}:\d{2}:\d{2})\s")
 EXCHANGE_PATTERN = re.compile(
-    r'(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+MS-Exchange:\s+'
-    r'Subject="(?P<subject>[^"]*)",\s*Sender="(?P<sender>[^"]*)",\s*Status="(?P<status>[^"]*)"'
+    r"^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+MS-Exchange:\s+(?P<fields>.+)$"
 )
 APACHE_PATTERN = re.compile(
-    r'^(?:(?P<client_ip>\d{1,3}(?:\.\d{1,3}){3})\s+.*?)?'
-    r'\[(?P<timestamp>[^\]]+)\]\s+'
-    r'"(?P<method>[A-Z]+)\s+(?P<uri>\S+)\s+(?P<protocol>HTTP/[\d.]+)"\s+'
-    r'(?P<status>\d{3})'
+    r"^(?P<client_ip>\S+)\s+\S+\s+\S+\s+\[(?P<timestamp>[^\]]+)\]\s+"
+    rf"(?P<request>{QUOTED})\s+(?P<status>\d{{3}})"
+    r"(?:\s+(?P<size>\d+|-))?"
+    rf"(?:\s+(?P<referer>{QUOTED})\s+(?P<user_agent>{QUOTED}))?"
+    r"(?:\s+(?P<duration_us>\d+))?"
+    rf"(?:\s+(?P<request_body>{QUOTED}))?\s*$"
 )
+REQUEST_LINE_PATTERN = re.compile(r"^(?P<method>[A-Z]+)\s+(?P<uri>\S+)(?:\s+(?P<protocol>HTTP/[\d.]+))?$")
+
+FORTIGATE_ACTION_ALIASES = {
+    "accept": "allowed",
+    "close": "allowed",
+    "timeout": "allowed",
+    "client-rst": "allowed",
+    "server-rst": "allowed",
+    "deny": "blocked",
+}
+IP_PROTOCOL_NAMES = {"1": "ICMP", "6": "TCP", "17": "UDP"}
+FORTIGATE_ACTION_REASONS = {"botnet": "Botnet C&C Detection", "ips": "IPS Detection", "forward": "Policy Block"}
+
+
+def to_int(raw: str) -> int:
+    return int(raw)
+
+
+def to_float(raw: str) -> float:
+    return float(raw)
+
+
+def protocol_name(raw: str) -> str:
+    return IP_PROTOCOL_NAMES.get(raw, raw.upper())
+
+
+FieldSpec = tuple[str, str, Callable[[str], Any]]
+
+FORTIGATE_TRAFFIC_FIELDS: list[FieldSpec] = [
+    ("app", "app", str),
+    ("protocol", "proto", protocol_name),
+    ("src_port", "srcport", to_int),
+    ("dest_ip", "dstip", str),
+    ("dest_port", "dstport", to_int),
+    ("policyid", "policyid", to_int),
+    ("vd", "vd", str),
+    ("sentbyte", "sentbyte", to_int),
+    ("rcvdbyte", "rcvdbyte", to_int),
+    ("session_time", "duration", to_int),
+]
+FORTIGATE_THREAT_FIELDS: list[FieldSpec] = [
+    ("threat_name", "attack", str),
+    ("threat_category", "threatcat", str),
+    ("severity", "severity", str.title),
+    ("app", "app", str),
+    ("protocol", "proto", protocol_name),
+    ("src_port", "srcport", to_int),
+    ("dest_port", "dstport", to_int),
+    ("policyid", "policyid", to_int),
+    ("vd", "vd", str),
+]
+EXCHANGE_FIELDS: list[FieldSpec] = [
+    ("message_id", "MessageId", str),
+    ("direction", "Direction", str),
+    ("sender", "Sender", str),
+    ("recipient", "Recipient", str),
+    ("subject", "Subject", str),
+    ("attachment_name", "AttachmentName", str),
+    ("spam_score", "SpamScore", to_float),
+    ("filter_verdict", "Verdict", str),
+    ("message_size_kb", "SizeKB", to_int),
+]
+
+
+def unquote(raw: str) -> str:
+    if len(raw) >= 2 and raw[0] == raw[-1] == '"':
+        return ESCAPED_CHAR_PATTERN.sub(r"\1", raw[1:-1])
+    return raw
+
+
+def parse_key_values(text: str) -> dict[str, str]:
+    return {key: unquote(value) for key, value in KEY_VALUE_PATTERN.findall(text)}
+
+
+def pick_fields(raw_fields: dict[str, str], specs: list[FieldSpec]) -> dict[str, Any]:
+    """Flat Details in spec order; absent keys are skipped and unconvertible values kept as text."""
+    details: dict[str, Any] = {}
+    for detail_key, raw_key, convert in specs:
+        if (raw_value := raw_fields.get(raw_key)) in (None, ""):
+            continue
+        try:
+            details[detail_key] = convert(raw_value)
+        except (ValueError, TypeError):
+            details[detail_key] = raw_value
+    return details
 
 
 def generate_event_id(byte_offset: int, line: str) -> str:
@@ -213,40 +301,71 @@ class LogParser:
     @staticmethod
     def _parse_fortigate(match: re.Match) -> dict:
         timestamp = datetime.strptime(f"{match['date']} {match['time']}", "%Y-%m-%d %H:%M:%S")
+        fields = parse_key_values(match.string)
+        raw_action = fields["action"].lower()
+        action = FORTIGATE_ACTION_ALIASES.get(raw_action, raw_action)
+        is_threat = "attack" in fields or action in BLOCKED_ACTIONS
+
+        details = pick_fields(fields, FORTIGATE_THREAT_FIELDS if is_threat else FORTIGATE_TRAFFIC_FIELDS)
+        if is_threat:
+            action_reason = FORTIGATE_ACTION_REASONS.get(fields.get("eventtype")) or FORTIGATE_ACTION_REASONS.get(
+                fields.get("subtype"), "Policy Block"
+            )
+            details = {
+                **{key: details.pop(key) for key in ("threat_name", "threat_category", "severity") if key in details},
+                "action_reason": action_reason,
+                **details,
+            }
         return build_cef_fields(
             vendor="FortiGate",
             timestamp=timestamp,
-            source_ip=match["srcip"],
-            action=match["action"],
-            details={"device_name": match["devname"]},
+            source_ip=fields["srcip"],
+            action=action,
+            details=details or {"device_name": fields.get("devname", NOT_AVAILABLE)},
         )
 
     @staticmethod
     def _parse_exchange(match: re.Match) -> dict:
         timestamp = datetime.strptime(match["timestamp"], "%Y-%m-%d %H:%M:%S")
+        fields = parse_key_values(match["fields"])
         return build_cef_fields(
             vendor="MS-Exchange",
             timestamp=timestamp,
-            source_ip=None,
-            action=match["status"],
-            details={"subject": match["subject"], "sender": match["sender"]},
+            source_ip=fields.get("ClientIp"),
+            action=fields["Status"],
+            details=pick_fields(fields, EXCHANGE_FIELDS),
         )
 
     @staticmethod
     def _parse_apache(match: re.Match) -> dict:
         timestamp = datetime.strptime(match["timestamp"], "%d/%b/%Y:%H:%M:%S %z")
         status_code = int(match["status"])
+        request_line = unquote(match["request"])
+        request = REQUEST_LINE_PATTERN.match(request_line)
+
+        details: dict[str, Any] = {
+            "method": request["method"] if request else "-",
+            "uri": request["uri"] if request else request_line,
+            "status_code": status_code,
+        }
+        if match["size"] is not None:
+            details["response_size"] = 0 if match["size"] == "-" else int(match["size"])
+        if match["user_agent"] is not None:
+            details["user_agent"] = unquote(match["user_agent"])
+            details["referer"] = unquote(match["referer"])
+        if request and request["protocol"]:
+            details["protocol"] = request["protocol"]
+        if match["duration_us"] is not None:
+            details["response_time_ms"] = round(int(match["duration_us"]) / 1000, 1)
+        if match["request_body"] is not None:
+            details["request_body"] = unquote(match["request_body"])
+
         return build_cef_fields(
             vendor="Apache",
             timestamp=timestamp,
             source_ip=match["client_ip"],
             action=http_status_to_action(status_code),
-            details={
-                "method": match["method"],
-                "uri": match["uri"],
-                "protocol": match["protocol"],
-                "status_code": status_code,
-            },
+            details=details,
         )
 
     def parse_line(self, line: str, byte_offset: int) -> dict | None:
@@ -294,7 +413,7 @@ class LogParser:
 
 
 
-def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str]) -> dict:
+def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str], alert_threshold: int) -> dict:
     blocked_events = [event for event in events if event.get("Action") in BLOCKED_ACTIONS]
     blocked_count_by_ip = Counter(
         source_ip
@@ -304,24 +423,24 @@ def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str]) -> d
     active_alerts = sum(
         1
         for ip, count in blocked_count_by_ip.items()
-        if count >= ALERT_BURST_THRESHOLD and ip not in excluded_alert_ips
+        if count >= alert_threshold and ip not in excluded_alert_ips
     )
     return {
         "total_events": len(events),
         "blocked_threats": len(blocked_events),
         "active_alerts": active_alerts,
-        "alert_threshold": ALERT_BURST_THRESHOLD,
+        "alert_threshold": alert_threshold,
         "window_line_limit": RECENT_LINE_LIMIT,
         "traffic_trend": compute_traffic_trend(events),
     }
 
 
-def empty_metrics() -> dict:
+def empty_metrics(alert_threshold: int) -> dict:
     return {
         "total_events": 0,
         "blocked_threats": 0,
         "active_alerts": 0,
-        "alert_threshold": ALERT_BURST_THRESHOLD,
+        "alert_threshold": alert_threshold,
         "window_line_limit": RECENT_LINE_LIMIT,
         "traffic_trend": [],
     }
@@ -407,12 +526,13 @@ def configure_logging() -> None:
 
 configure_logging()
 soar_registry = SoarBlockRegistry(SOAR_STORE_PATH)
+runtime_config = RuntimeConfigStore(RUNTIME_CONFIG_PATH)
 
-app = FastAPI(title="OmniSync API", version="0.2.0")
+app = FastAPI(title="OmniSync API", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT"],
     allow_headers=["Content-Type"],
 )
 
@@ -421,11 +541,12 @@ app.add_middleware(
 def get_normalized_logs() -> dict:
     events = LogParser(RAW_LOG_PATH).parse_recent()
     blocked_ips = soar_registry.snapshot()
+    alert_threshold = runtime_config.settings.alert_threshold
     try:
-        metrics = compute_metrics(events, blocked_ips)
+        metrics = compute_metrics(events, blocked_ips, alert_threshold)
     except Exception:
         logger.exception("Metric aggregation failed; serving logs with empty metrics")
-        metrics = empty_metrics()
+        metrics = empty_metrics(alert_threshold)
     blocked_in_window = sorted({event.get("Source_IP") for event in events} & blocked_ips)
     logger.debug("Served %d normalized event(s) from %s", len(events), RAW_LOG_PATH.name)
     return {"logs": events, "metrics": metrics, "blocked_ips": blocked_in_window}
@@ -453,12 +574,26 @@ def get_response_history() -> dict:
 @app.post("/api/analyze-threat")
 def analyze_threat_event(request: ThreatAnalysisRequest) -> dict:
     try:
-        return analyze_threat(request.log, request.payload)
+        return analyze_threat(request.log, request.payload, runtime_config.settings.ai_model)
     except BriefingError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from error
     except Exception as error:
         logger.exception("Threat briefing failed unexpectedly")
         raise HTTPException(status_code=500, detail="AI 위협 분석 중 알 수 없는 오류가 발생했습니다.") from error
+
+
+@app.get("/api/settings")
+def get_runtime_settings() -> dict:
+    return runtime_config.describe()
+
+
+@app.put("/api/settings")
+def update_runtime_settings(new_settings: RuntimeSettings) -> dict:
+    try:
+        return runtime_config.update(new_settings)
+    except OSError as error:
+        logger.error("Could not persist runtime config: %s", error)
+        raise HTTPException(status_code=500, detail="설정 파일을 저장하지 못해 변경을 적용하지 않았습니다.") from error
 
 
 def print_normalized_logs() -> None:

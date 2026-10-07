@@ -1,0 +1,189 @@
+const RADIO_CARD_BASE =
+  'cursor-pointer rounded-md border transition-colors duration-200 focus-within:ring-2 focus-within:ring-cyan-400/60'
+const RADIO_CARD_IDLE = 'border-slate-700 bg-slate-900/40 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+const RADIO_CARD_SELECTED = 'border-cyan-500/70 bg-cyan-500/10 text-cyan-200'
+
+function formatSavedAt(isoTimestamp) {
+  if (!isoTimestamp) return null
+  const savedAt = new Date(isoTimestamp)
+  return Number.isNaN(savedAt.getTime()) ? null : savedAt.toLocaleString('ko-KR', { hour12: false })
+}
+
+function SettingField({ title, description, children }) {
+  return (
+    <fieldset className="grid gap-3 px-5 py-5 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-6">
+      <div>
+        <legend className="text-sm font-medium text-slate-200">{title}</legend>
+        <p className="mt-1 text-xs leading-relaxed text-slate-500">{description}</p>
+      </div>
+      {children}
+    </fieldset>
+  )
+}
+
+function AppliedChip() {
+  return (
+    <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300 ring-1 ring-inset ring-emerald-500/30">
+      적용 중
+    </span>
+  )
+}
+
+function ThresholdSelector({ options, value, appliedValue, onChange, disabled }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((threshold) => {
+        const isSelected = threshold === value
+        return (
+          <label
+            key={threshold}
+            className={`${RADIO_CARD_BASE} flex min-w-24 flex-col items-center gap-1 px-4 py-3 ${isSelected ? RADIO_CARD_SELECTED : RADIO_CARD_IDLE}`}
+          >
+            <input
+              type="radio"
+              name="alert-threshold"
+              value={threshold}
+              checked={isSelected}
+              disabled={disabled}
+              onChange={() => onChange(threshold)}
+              className="sr-only"
+            />
+            <span className="font-mono text-lg font-semibold">{threshold}회</span>
+            <span className="text-[11px] text-slate-500">이상 시 알람</span>
+            {threshold === appliedValue && <AppliedChip />}
+          </label>
+        )
+      })}
+    </div>
+  )
+}
+
+function ModelSelector({ options, value, appliedValue, onChange, disabled }) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {options.map((model) => {
+        const isSelected = model.id === value
+        return (
+          <label
+            key={model.id}
+            className={`${RADIO_CARD_BASE} flex items-start gap-3 px-4 py-3 ${isSelected ? RADIO_CARD_SELECTED : RADIO_CARD_IDLE}`}
+          >
+            <input
+              type="radio"
+              name="ai-model"
+              value={model.id}
+              checked={isSelected}
+              disabled={disabled}
+              onChange={() => onChange(model.id)}
+              className="sr-only"
+            />
+            <span
+              aria-hidden="true"
+              className={`mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                isSelected ? 'border-cyan-400' : 'border-slate-600'
+              }`}
+            >
+              {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="break-all font-mono text-sm font-semibold">{model.id}</span>
+                {model.id === appliedValue && <AppliedChip />}
+              </span>
+              <span className="mt-0.5 block text-xs text-slate-500">{model.description}</span>
+            </span>
+          </label>
+        )
+      })}
+    </div>
+  )
+}
+
+function Spinner() {
+  return <span aria-hidden="true" className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/30 border-t-slate-900" />
+}
+
+function SaveBar({ isDirty, isSaving, saveError, updatedAt, onReset }) {
+  const savedAtLabel = formatSavedAt(updatedAt)
+  const statusText = isDirty
+    ? '저장되지 않은 변경 사항이 있습니다.'
+    : savedAtLabel
+      ? `마지막 저장 · ${savedAtLabel}`
+      : '기본값 사용 중 · 아직 저장된 설정이 없습니다.'
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 bg-slate-900/40 px-5 py-3">
+      <div className="min-w-0" aria-live="polite">
+        <p className={`flex items-center gap-2 text-xs ${isDirty ? 'text-amber-300' : 'text-slate-500'}`}>
+          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isDirty ? 'bg-amber-400' : 'bg-slate-600'}`} />
+          {statusText}
+        </p>
+        {saveError && <p className="mt-1 text-xs text-rose-400">저장 실패: {saveError}</p>}
+      </div>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={onReset}
+          disabled={!isDirty || isSaving}
+          className="rounded-md px-3 py-1.5 text-xs font-medium text-slate-400 ring-1 ring-inset ring-slate-700 transition-colors duration-200 hover:text-slate-200 hover:ring-slate-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-400 disabled:hover:ring-slate-700"
+        >
+          되돌리기
+        </button>
+        <button
+          type="submit"
+          disabled={!isDirty || isSaving}
+          className="flex items-center gap-2 rounded-md bg-cyan-500 px-4 py-1.5 text-xs font-semibold text-slate-900 shadow-lg shadow-cyan-500/20 transition-colors duration-200 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none"
+        >
+          {isSaving && <Spinner />}
+          {isSaving ? '저장 중...' : '설정 저장 (Save Changes)'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function RuntimeSettingsForm({ settings }) {
+  const { remote, draft, saveState, isDirty, updateDraft, resetDraft, save } = settings
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    save()
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="divide-y divide-slate-700/60">
+      <SettingField
+        title="버스트 탐지 임계치 (Alert Threshold)"
+        description="동일 Source IP에서 blocked/dropped 이벤트가 이 횟수 이상 모이면 중요 알람을 등록합니다. 낮출수록 민감하게 탐지합니다."
+      >
+        <ThresholdSelector
+          options={remote.options.thresholds}
+          value={draft.alertThreshold}
+          appliedValue={remote.saved.alertThreshold}
+          onChange={(alertThreshold) => updateDraft({ alertThreshold })}
+          disabled={saveState.isSaving}
+        />
+      </SettingField>
+      <SettingField
+        title="AI 분석 모델 (AI Model)"
+        description="AI 위협 분석 브리핑에 사용할 Gemini 모델입니다. 모델마다 캐시가 따로 저장되므로, 바꾸면 리허설 캐시는 다시 만들어야 합니다."
+      >
+        <ModelSelector
+          options={remote.options.models}
+          value={draft.aiModel}
+          appliedValue={remote.saved.aiModel}
+          onChange={(aiModel) => updateDraft({ aiModel })}
+          disabled={saveState.isSaving}
+        />
+      </SettingField>
+      <SaveBar
+        isDirty={isDirty}
+        isSaving={saveState.isSaving}
+        saveError={saveState.error}
+        updatedAt={remote.updatedAt}
+        onReset={resetDraft}
+      />
+    </form>
+  )
+}
+
+export default RuntimeSettingsForm

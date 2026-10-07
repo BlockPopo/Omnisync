@@ -1,7 +1,7 @@
 import { parseTimestamp } from './replayTime.js'
 
 export const DEFAULT_BURST_THRESHOLD = 5
-const BURST_COUNTED_ACTIONS = new Set(['blocked', 'dropped'])
+const BURST_COUNTED_ACTIONS = new Set(['blocked', 'dropped', 'quarantined'])
 const UNKNOWN_IP = 'N/A'
 
 /** The backend owns the threshold (`metrics.alert_threshold`); fall back only if it is missing or invalid. */

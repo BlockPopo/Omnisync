@@ -8,6 +8,10 @@ export default {
           from: { opacity: '0', transform: 'translateX(1rem)' },
           to: { opacity: '1', transform: 'translateX(0)' },
         },
+        'toast-drop': {
+          from: { opacity: '0', transform: 'translateY(-0.75rem)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
         'toast-timer': {
           from: { transform: 'scaleX(1)' },
           to: { transform: 'scaleX(0)' },
@@ -23,6 +27,7 @@ export default {
       },
       animation: {
         'toast-in': 'toast-in 200ms ease-out',
+        'toast-drop': 'toast-drop 220ms ease-out',
         'toast-timer': 'toast-timer 3s linear forwards',
         'fade-in': 'fade-in 150ms ease-out',
         'modal-in': 'modal-in 200ms ease-out',
