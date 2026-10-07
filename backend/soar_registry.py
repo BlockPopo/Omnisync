@@ -2,6 +2,7 @@
 
 Blocked IPs and the response audit trail survive server restarts and browser refreshes.
 Each IP can be blocked only once; a repeated request raises AlreadyBlockedError.
+Unblock removes the IP and marks the matching history row as unblocked.
 """
 
 import ipaddress
@@ -37,8 +38,9 @@ class ResponseRecord(BaseModel):
     ip: str
     playbook: str = Field(max_length=64)
     policy: str = Field(max_length=64)
-    status: Literal["resolved"]
+    status: Literal["resolved", "unblocked"]
     resolved_at: str = Field(max_length=40)
+    unblocked_at: str | None = Field(default=None, max_length=40)
     peak_count: int | None = Field(default=None, ge=0, le=1_000_000)
     vendors: list[str] = Field(default_factory=list, max_length=8)
 
@@ -53,6 +55,12 @@ class AlreadyBlockedError(Exception):
         super().__init__(f"{ip} is already blocked by {response_id}")
         self.ip = ip
         self.response_id = response_id
+
+
+class NotBlockedError(Exception):
+    def __init__(self, ip: str):
+        super().__init__(f"{ip} is not blocked")
+        self.ip = ip
 
 
 class SoarBlockRegistry:
@@ -84,6 +92,22 @@ class SoarBlockRegistry:
             self._history.appendleft(record)
             self._persist()
         return record.model_dump()
+
+    def unblock(self, ip: str) -> dict:
+        ip = canonical_ip(ip)
+        with self._lock:
+            response_id = self._blocked.pop(ip, None)
+            if response_id is None:
+                raise NotBlockedError(ip)
+
+            updated = self._mark_unblocked(response_id, ip)
+            try:
+                self._write_document()
+            except OSError:
+                self._remember_block(ip, response_id)
+                self._restore_resolved(response_id)
+                raise
+        return updated
 
     def snapshot(self) -> frozenset[str]:
         with self._lock:
@@ -119,18 +143,46 @@ class SoarBlockRegistry:
                 logger.warning("Skipping invalid SOAR history record in %s", self._path.name)
                 continue
             self._history.appendleft(record)
-            if record.ip not in self._blocked:
+            if record.status == "resolved" and record.ip not in self._blocked:
                 self._remember_block(record.ip, record.response_id)
 
         logger.info("Restored %d blocked IP(s) and %d response record(s)", len(self._blocked), len(self._history))
 
-    def _persist(self) -> None:
-        document = {
-            "version": STORE_FORMAT_VERSION,
-            "blocked_ips": dict(self._blocked),
-            "history": [record.model_dump() for record in self._history],
+    def _mark_unblocked(self, response_id: str, ip: str) -> dict:
+        unblocked_at = datetime.now().astimezone().isoformat(timespec="seconds")
+        for index, record in enumerate(self._history):
+            if record.response_id != response_id:
+                continue
+            updated = record.model_copy(update={"status": "unblocked", "unblocked_at": unblocked_at})
+            self._history[index] = updated
+            return updated.model_dump()
+        return {
+            "response_id": response_id,
+            "ip": ip,
+            "playbook": BLOCK_PLAYBOOK,
+            "policy": BLOCK_POLICY,
+            "status": "unblocked",
+            "unblocked_at": unblocked_at,
         }
+
+    def _restore_resolved(self, response_id: str) -> None:
+        for index, record in enumerate(self._history):
+            if record.response_id == response_id and record.status == "unblocked":
+                self._history[index] = record.model_copy(update={"status": "resolved", "unblocked_at": None})
+                return
+
+    def _write_document(self) -> None:
+        write_document_atomic(
+            self._path,
+            {
+                "version": STORE_FORMAT_VERSION,
+                "blocked_ips": dict(self._blocked),
+                "history": [record.model_dump() for record in self._history],
+            },
+        )
+
+    def _persist(self) -> None:
         try:
-            write_document_atomic(self._path, document)
+            self._write_document()
         except OSError as error:
             logger.error("Could not persist SOAR blocks (kept in memory until restart): %s", error)

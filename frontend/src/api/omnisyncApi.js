@@ -24,6 +24,10 @@ export function fetchLogs(signal) {
   return requestJson('/api/logs', { signal })
 }
 
+export function deleteBlockIp(ip) {
+  return requestJson(`/api/soar/block/${encodeURIComponent(ip)}`, { method: 'DELETE' })
+}
+
 export function postBlockIp({ ip, peakCount, vendors }) {
   return requestJson('/api/response/block-ip', {
     method: 'POST',

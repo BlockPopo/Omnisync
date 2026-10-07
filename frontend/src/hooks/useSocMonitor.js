@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { fetchLogs, postBlockIp } from '../api/omnisyncApi.js'
+import { deleteBlockIp, fetchLogs, postBlockIp } from '../api/omnisyncApi.js'
 import { reconcileLogs } from '../utils/logReconciliation.js'
 import {
   collectMaliciousSourceIps,
@@ -13,6 +13,7 @@ import {
 export const POLL_INTERVAL_MS = 2000
 const MAX_VISIBLE_TOASTS = 4
 const HTTP_CONFLICT = 409
+const HTTP_NOT_FOUND = 404
 const EMPTY_IP_SET = new Set()
 
 function toIpSet(ips) {
@@ -49,13 +50,16 @@ export function useSocMonitor() {
   const [responseRevision, setResponseRevision] = useState(0)
   const [serverBlockedIps, setServerBlockedIps] = useState(EMPTY_IP_SET)
   const [locallyBlockedIps, setLocallyBlockedIps] = useState(EMPTY_IP_SET)
+  const [locallyUnblockedIps, setLocallyUnblockedIps] = useState(EMPTY_IP_SET)
   const alertedIpsRef = useRef(new Set())
   const pendingBlockIpsRef = useRef(new Set())
+  const pendingUnblockIpsRef = useRef(new Set())
 
-  const blockedIps = useMemo(
-    () => (locallyBlockedIps.size === 0 ? serverBlockedIps : new Set([...serverBlockedIps, ...locallyBlockedIps])),
-    [serverBlockedIps, locallyBlockedIps],
-  )
+  const blockedIps = useMemo(() => {
+    const combined = new Set([...serverBlockedIps, ...locallyBlockedIps])
+    locallyUnblockedIps.forEach((ip) => combined.delete(ip))
+    return combined
+  }, [serverBlockedIps, locallyBlockedIps, locallyUnblockedIps])
   const blockedIpsRef = useRef(blockedIps)
   useEffect(() => {
     blockedIpsRef.current = blockedIps
@@ -139,6 +143,33 @@ export function useSocMonitor() {
     [pushToasts],
   )
 
+  const unblockMaliciousIp = useCallback(
+    async (ip) => {
+      if (pendingUnblockIpsRef.current.has(ip)) return false
+      pendingUnblockIpsRef.current.add(ip)
+      setLocallyBlockedIps((current) => withoutIp(current, ip))
+      setLocallyUnblockedIps((current) => withIp(current, ip))
+
+      try {
+        await deleteBlockIp(ip)
+        pushToasts([{ id: `unblock-${ip}-${Date.now()}`, variant: 'unblockApplied', ip }])
+        return true
+      } catch (unblockError) {
+        if (unblockError.status === HTTP_NOT_FOUND) {
+          pushToasts([{ id: `unblock-${ip}-${Date.now()}`, variant: 'unblockApplied', ip }])
+          return true
+        }
+        setLocallyUnblockedIps((current) => withoutIp(current, ip))
+        pushToasts([{ id: `unblock-failed-${ip}-${Date.now()}`, variant: 'unblockFailed', ip, reason: unblockError.message }])
+        return false
+      } finally {
+        pendingUnblockIpsRef.current.delete(ip)
+        setResponseRevision((revision) => revision + 1)
+      }
+    },
+    [pushToasts],
+  )
+
   useEffect(() => {
     let inFlightController = null
 
@@ -154,6 +185,17 @@ export function useSocMonitor() {
         setLogs((previousLogs) => reconcileLogs(previousLogs, latestLogs))
         setMetrics(latestMetrics)
         setServerBlockedIps((current) => (isSameIpSet(current, latestBlockedIps) ? current : latestBlockedIps))
+        setLocallyUnblockedIps((current) => {
+          if (current.size === 0) return current
+          const pending = pendingUnblockIpsRef.current
+          let changed = false
+          const next = new Set()
+          current.forEach((ip) => {
+            if (latestBlockedIps.has(ip) || pending.has(ip)) next.add(ip)
+            else changed = true
+          })
+          return changed ? next : current
+        })
         setError(null)
         setLastSyncedAt(Date.now())
         registerCriticalAlerts(
@@ -191,6 +233,7 @@ export function useSocMonitor() {
     alerts,
     burstThreshold,
     blockMaliciousIp,
+    unblockMaliciousIp,
     responseRevision,
     toasts,
     dismissToast,

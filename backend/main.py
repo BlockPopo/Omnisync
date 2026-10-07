@@ -8,8 +8,9 @@ Run the live log generator in another terminal:
 
 Endpoints:
     GET  http://127.0.0.1:8000/api/logs                -> {"logs": [...], "metrics": {...}}
-    POST http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: block an alert IP once (409 if already blocked)
-    GET  http://127.0.0.1:8000/api/response/history    -> SOAR response history (newest first)
+    POST   http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: block an alert IP once (409 if already blocked)
+    DELETE http://127.0.0.1:8000/api/soar/block/{ip}   -> remove that IP from the block list (404 if it is not blocked)
+    GET    http://127.0.0.1:8000/api/response/history  -> SOAR response history (newest first)
     POST http://127.0.0.1:8000/api/analyze-threat      -> Gemini AI threat briefing for one log event
     GET  http://127.0.0.1:8000/api/settings            -> runtime settings + selectable options
     PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json and apply immediately
@@ -48,7 +49,13 @@ except ImportError:
     pass
 
 from runtime_config import RUNTIME_CONFIG_PATH, RuntimeConfigStore, RuntimeSettings  # noqa: E402
-from soar_registry import BLOCK_POLICY, SOAR_STORE_PATH, AlreadyBlockedError, SoarBlockRegistry  # noqa: E402
+from soar_registry import (  # noqa: E402
+    BLOCK_POLICY,
+    SOAR_STORE_PATH,
+    AlreadyBlockedError,
+    NotBlockedError,
+    SoarBlockRegistry,
+)
 from threat_briefing import BriefingError, analyze_threat  # noqa: E402
 
 LOG_DIR = BACKEND_DIR / "logs"
@@ -532,7 +539,7 @@ app = FastAPI(title="OmniSync API", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
@@ -563,6 +570,23 @@ def block_ip(request: BlockIpRequest) -> dict:
             detail=f"이미 차단된 IP입니다: {error.ip} (대응 ID {error.response_id})",
         ) from error
     logger.info("SOAR response %s: %s policy updated for %s", record["response_id"], BLOCK_POLICY, record["ip"])
+    return record
+
+
+@app.delete("/api/soar/block/{ip}")
+def unblock_ip(ip: str) -> dict:
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="유효하지 않은 IP 주소입니다.") from error
+    try:
+        record = soar_registry.unblock(str(address))
+    except NotBlockedError as error:
+        raise HTTPException(status_code=404, detail=f"차단된 IP가 아닙니다: {error.ip}") from error
+    except OSError as error:
+        logger.error("Could not persist SOAR unblock for %s: %s", address, error)
+        raise HTTPException(status_code=500, detail="차단 해제 내용을 저장하지 못해 변경을 적용하지 않았습니다.") from error
+    logger.info("SOAR unblock %s: %s removed from %s policy", record.get("response_id"), record.get("ip"), BLOCK_POLICY)
     return record
 
 

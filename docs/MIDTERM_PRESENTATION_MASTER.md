@@ -62,8 +62,8 @@
    | ① | Apache · `uri: /index.php?id=1'%20OR%20'1'='1` | **SQL Injection** (시연 메인) |
    | ② | Apache · `uri: /cgi-bin/../../../../etc/passwd` | **경로 탐색** (예비) |
    | ③ | Apache · `uri: /wp-login.php` (POST, 401) | 인증 무차별 대입 |
-   | ④ | FortiGate · `action: blocked` (아무 행 1개) | 방화벽 차단 이벤트 |
-   | ⑤ | IP 검색을 지우고 Vendor `MS-Exchange` → `Password Expired` / `Invoice Overdue...` | 피싱 메일 |
+   | ④ | FortiGate · `threat_name: SQL.Injection` · action `dropped` | 방화벽 IPS 차단 |
+   | ⑤ | IP 검색을 지우고 Vendor `MS-Exchange` → `Urgent: Password Expiry` / `Invoice #9921` | 피싱 메일 |
    | ⑥ | IP 검색 `198.51.100.23` → `uri: /.env` | 민감 파일 정찰 |
 
 5. 확인 방법:

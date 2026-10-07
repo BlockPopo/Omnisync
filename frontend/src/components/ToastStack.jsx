@@ -90,6 +90,42 @@ const TOAST_VARIANTS = {
     ),
     renderDetail: (toast) => toast.reason ?? '네트워크 상태를 확인하세요',
   },
+  unblockApplied: {
+    role: 'status',
+    border: 'border-l-sky-500',
+    icon: 'text-sky-400',
+    timer: 'bg-sky-500/60',
+    iconPath: (
+      <>
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path strokeLinecap="round" d="M8 11V8a4 4 0 0 1 7.5-2" />
+      </>
+    ),
+    renderMessage: (toast) => (
+      <>
+        <IpLabel ip={toast.ip} tone="text-sky-300" /> 차단이 해제되었습니다.
+      </>
+    ),
+    renderDetail: () => 'SOAR 정책에서 제거됨 · 이력 상태 UNBLOCKED',
+  },
+  unblockFailed: {
+    role: 'alert',
+    border: 'border-l-amber-500',
+    icon: 'text-amber-400',
+    timer: 'bg-amber-500/60',
+    iconPath: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path strokeLinecap="round" d="M12 7v6M12 16.5h.01" />
+      </>
+    ),
+    renderMessage: (toast) => (
+      <>
+        <IpLabel ip={toast.ip} tone="text-amber-300" /> 차단을 해제하지 못했습니다.
+      </>
+    ),
+    renderDetail: (toast) => toast.reason ?? '네트워크 상태를 확인하세요',
+  },
   settingsSaved: {
     role: 'status',
     placement: 'top',

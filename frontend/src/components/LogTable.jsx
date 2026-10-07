@@ -3,17 +3,37 @@ import ActionBadge from './ActionBadge.jsx'
 
 const TABLE_COLUMNS = ['Event ID', 'Timestamp', 'Vendor', 'Source IP', 'Action', 'Details', 'Analysis']
 const DEFAULT_EMPTY_MESSAGE = '표시할 이벤트가 없습니다.'
+const PREVIEW_FIELD_COUNT = 3
+const PREVIEW_FIELD_PRIORITY = {
+  FortiGate: ['threat_name', 'severity', 'action_reason', 'app', 'dest_port', 'protocol'],
+  Apache: ['status_code', 'method', 'uri', 'user_agent'],
+  'MS-Exchange': ['subject', 'sender', 'attachment_name', 'spam_score'],
+}
 
-function DetailsList({ details }) {
+function previewEntries(vendor, details) {
+  const entries = Object.entries(details ?? {}).filter(([, value]) => value !== '' && value != null)
+  const priority = PREVIEW_FIELD_PRIORITY[vendor] ?? []
+  const rank = (key) => {
+    const index = priority.indexOf(key)
+    return index === -1 ? priority.length : index
+  }
+  const ranked = [...entries].sort((left, right) => rank(left[0]) - rank(right[0]))
+  return {
+    shown: ranked.slice(0, PREVIEW_FIELD_COUNT),
+    hasMore: entries.length > PREVIEW_FIELD_COUNT,
+  }
+}
+
+function DetailsPreview({ vendor, details }) {
+  const { shown, hasMore } = previewEntries(vendor, details)
+  if (shown.length === 0) return <span className="text-slate-600">—</span>
+
+  const summary = shown.map(([key, value]) => `${key}: ${value}`).join(' · ')
   return (
-    <dl className="space-y-0.5">
-      {Object.entries(details ?? {}).map(([key, value]) => (
-        <div key={key} className="flex gap-2">
-          <dt className="shrink-0 text-slate-500">{key}:</dt>
-          <dd className="break-words font-mono text-slate-300">{String(value)}</dd>
-        </div>
-      ))}
-    </dl>
+    <p className="line-clamp-2 max-w-xs break-all text-xs leading-5 text-slate-400" title="전체 로그는 분석 모달의 Raw Log Data에서 확인">
+      {summary}
+      {hasMore ? ' …' : ''}
+    </p>
   )
 }
 
@@ -27,8 +47,8 @@ const LogRow = memo(function LogRow({ log, onAnalyze }) {
       <td className="whitespace-nowrap px-4 py-3">
         <ActionBadge action={log.Action} />
       </td>
-      <td className="min-w-80 px-4 py-3">
-        <DetailsList details={log.Details} />
+      <td className="max-w-xs px-4 py-3">
+        <DetailsPreview vendor={log.Vendor} details={log.Details} />
       </td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
         <button

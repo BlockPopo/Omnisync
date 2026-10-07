@@ -81,6 +81,46 @@
       },
       "model": "gemini-3.5-flash-lite",
       "created_at": "2026-10-06T00:10:01+09:00"
+    },
+    "49e8f366b9c820de87669182e74e539ffe0a01284d09b1442e7aa2dc50d9b195": {
+      "briefing": {
+        "intent": "외부 공격자가 내부 데이터베이스 서버를 대상으로 수행한 MSSQL 포트 스캔 및 정찰 활동이며 MITRE ATT&CK T1046(Network Service Discovery) 기법에 해당합니다.",
+        "risk_level": "MEDIUM",
+        "risk_summary": "방화벽에 의해 차단되었으나 잠재적인 데이터베이스 취약점 탐색 시도로 판단됩니다.",
+        "immediate_actions": [
+          "공격자 IP의 추가적인 네트워크 접근을 차단하세요.",
+          "MSSQL 포트 1433에 대한 방화벽 정책과 접근 제어를 재확인하세요.",
+          "동일 IP로부터의 다른 정찰 활동 시도가 있는지 로그를 분석하세요."
+        ]
+      },
+      "model": "gemini-3.5-flash-lite",
+      "created_at": "2026-10-08T03:28:53+09:00"
+    },
+    "afc617fe3792a89f681667ec06140a06ca608a3abc0cabd3c492ef093185efb8": {
+      "briefing": {
+        "intent": "공격자는 웹 서버의 취약점이나 설정 오류를 찾기 위해 Git 소스코드 관리 디렉토리 접근을 시도했으며, MITRE ATT&CK T1592(Gather Victim Host Information) 기법에 해당할 가능성이 있습니다.",
+        "risk_level": "MEDIUM",
+        "risk_summary": "현재 404 응답으로 차단되었으나, 내부 소스코드 노출 여부를 확인하기 위한 사전 정찰 행위이므로 추가적인 공격 시도 가능성을 모니터링해야 합니다.",
+        "immediate_actions": [
+          "소스 IP 126.104.7.38의 추가 웹 요청 로그를 조사하세요.",
+          "웹 서버에 .git 디렉토리 등 민감 파일이 외부에 노출되어 있는지 점검하세요."
+        ]
+      },
+      "model": "gemini-3.5-flash-lite",
+      "created_at": "2026-10-08T03:29:28+09:00"
+    },
+    "a09ebaf59d0d4e640d0532728d1f7495f6711811df56e09ba6e3b7bc7eb04541": {
+      "briefing": {
+        "intent": "공격자는 웹 애플리케이션의 취약점을 악용하기 위해 SQL Injection(MITRE ATT&CK T1190) 기법을 시도했습니다.",
+        "risk_level": "HIGH",
+        "risk_summary": "방화벽에서 IPS 탐지로 차단(dropped)되어 실제 피해는 발생하지 않았으나, 고위험 웹 공격 시도가 확인되어 잠재적 위협이 존재합니다.",
+        "immediate_actions": [
+          "공격 출발지 IP의 추가적인 비정상 요청 여부를 로그에서 확인하십시오.",
+          "대상 웹 애플리케이션의 입력값 검증 로직과 취약점 존재 여부를 점검하십시오."
+        ]
+      },
+      "model": "gemini-3.5-flash-lite",
+      "created_at": "2026-10-08T03:29:41+09:00"
     }
   }
 }

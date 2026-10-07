@@ -1,8 +1,10 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatReplayTime, parseTimestamp } from '../utils/replayTime.js'
+import ConfirmDialog from './ConfirmDialog.jsx'
 
-const COLUMNS = ['Response ID', '차단 시각', 'Source IP', 'Playbook', 'Trigger', 'Status']
+const COLUMNS = ['Response ID', '차단 시각', 'Source IP', 'Playbook', 'Trigger', 'Status', '조치']
+const RESOLVED_STATUS = 'resolved'
 
 function formatResolvedAt(timestamp) {
   const epochMs = parseTimestamp(timestamp)
@@ -20,7 +22,14 @@ function TriggerSummary({ peakCount, vendors }) {
   )
 }
 
-function ResponseHistoryTable({ history, isLoading, error }) {
+function statusTone(status) {
+  if (status === RESOLVED_STATUS) return 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/30'
+  if (status === 'unblocked') return 'bg-slate-700/80 text-slate-300 ring-slate-600'
+  return 'bg-slate-700/80 text-slate-300 ring-slate-600'
+}
+
+function ResponseHistoryTable({ history, isLoading, error, onUnblockIp }) {
+  const [unblockTarget, setUnblockTarget] = useState(null)
   const emptyMessage = isLoading
     ? '대응 이력을 불러오는 중...'
     : error
@@ -72,16 +81,42 @@ function ResponseHistoryTable({ history, isLoading, error }) {
                   <TriggerSummary peakCount={record.peak_count} vendors={record.vendors ?? []} />
                 </td>
                 <td className="whitespace-nowrap px-5 py-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold uppercase text-emerald-400 ring-1 ring-inset ring-emerald-500/30">
-                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold uppercase ring-1 ring-inset ${statusTone(record.status)}`}
+                  >
+                    <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${record.status === RESOLVED_STATUS ? 'bg-emerald-400' : 'bg-slate-400'}`} />
                     {record.status}
                   </span>
+                </td>
+                <td className="whitespace-nowrap px-5 py-3 text-right">
+                  {record.status === RESOLVED_STATUS && onUnblockIp ? (
+                    <button
+                      type="button"
+                      onClick={() => setUnblockTarget(record.ip)}
+                      aria-label={`${record.ip} 차단 해제`}
+                      className="rounded-md border border-slate-600 px-3 py-1 text-xs font-semibold text-slate-200 transition-colors duration-200 hover:border-sky-500/50 hover:bg-sky-500/10 hover:text-sky-200"
+                    >
+                      차단 해제 (Unblock)
+                    </button>
+                  ) : (
+                    <span className="text-slate-600">—</span>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {unblockTarget && (
+        <ConfirmDialog
+          title="차단 해제"
+          description={`${unblockTarget}의 FortiGate 차단 정책을 해제합니다. 위협이 수집 윈도우에 남아 있으면 알람이 다시 Active로 돌아갑니다.`}
+          confirmLabel="차단 해제 (Unblock)"
+          pendingLabel="해제 중..."
+          onConfirm={() => onUnblockIp(unblockTarget)}
+          onClose={() => setUnblockTarget(null)}
+        />
+      )}
     </section>
   )
 }

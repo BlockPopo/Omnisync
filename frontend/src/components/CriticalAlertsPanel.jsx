@@ -1,7 +1,8 @@
-import { memo, useId, useMemo } from 'react'
+import { memo, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatReplayTime } from '../utils/replayTime.js'
 import { isActionableAlert } from '../utils/threatDetection.js'
+import ConfirmDialog from './ConfirmDialog.jsx'
 
 const STATE_TRANSITION = 'transition-all duration-300 ease-out'
 const INACTIVE_BLOCK_REASON = '최근 수집 윈도우에서 악성 행위가 관측되지 않아 대응이 비활성화되었습니다.'
@@ -67,11 +68,21 @@ function LockIcon() {
   )
 }
 
+function UnlockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="h-3.5 w-3.5">
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path strokeLinecap="round" d="M8 11V7a4 4 0 0 1 7.5-2" />
+    </svg>
+  )
+}
+
 function isSameAlertView(previous, next) {
   const a = previous.alert
   const b = next.alert
   return (
     previous.onBlockIp === next.onBlockIp &&
+    previous.onUnblockIp === next.onUnblockIp &&
     a.ip === b.ip &&
     a.isActive === b.isActive &&
     a.isBlocked === b.isBlocked &&
@@ -82,7 +93,7 @@ function isSameAlertView(previous, next) {
   )
 }
 
-const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
+const AlertItem = memo(function AlertItem({ alert, onBlockIp, onUnblockIp }) {
   const stateKey = alertStateKey(alert)
   const state = ALERT_STATES[stateKey]
   const isActionable = stateKey === 'actionable'
@@ -113,19 +124,31 @@ const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
         <dt className="whitespace-nowrap">last seen</dt>
         <dd className="truncate text-right">{formatReplayTime(alert.lastSeenAt)}</dd>
       </dl>
-      <button
-        type="button"
-        onClick={() => onBlockIp(alert)}
-        disabled={!isActionable}
-        aria-label={alert.isBlocked ? `${alert.ip} 이미 차단됨` : `${alert.ip} 방화벽 차단`}
-        aria-describedby={isActionable ? undefined : disabledReasonId}
-        title={isActionable ? undefined : disabledReason}
-        className={`${BUTTON_BASE} ${BUTTON_TONES[stateKey]}`}
-      >
-        {alert.isBlocked ? <LockIcon /> : <BlockIcon />}
-        <span className="truncate">{alert.isBlocked ? '이미 차단됨 (Blocked)' : '방화벽 차단 (Block IP)'}</span>
-      </button>
-      {!isActionable && (
+      {alert.isBlocked && onUnblockIp ? (
+        <button
+          type="button"
+          onClick={() => onUnblockIp(alert.ip)}
+          aria-label={`${alert.ip} 차단 해제`}
+          className={`${BUTTON_BASE} bg-slate-700 text-slate-100 hover:bg-slate-600 active:bg-slate-800`}
+        >
+          <UnlockIcon />
+          <span className="truncate">차단 해제 (Unblock)</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onBlockIp(alert)}
+          disabled={!isActionable}
+          aria-label={alert.isBlocked ? `${alert.ip} 이미 차단됨` : `${alert.ip} 방화벽 차단`}
+          aria-describedby={isActionable ? undefined : disabledReasonId}
+          title={isActionable ? undefined : disabledReason}
+          className={`${BUTTON_BASE} ${BUTTON_TONES[stateKey]}`}
+        >
+          {alert.isBlocked ? <LockIcon /> : <BlockIcon />}
+          <span className="truncate">{alert.isBlocked ? '이미 차단됨 (Blocked)' : '방화벽 차단 (Block IP)'}</span>
+        </button>
+      )}
+      {!isActionable && !(alert.isBlocked && onUnblockIp) && (
         <p id={disabledReasonId} className="sr-only">
           {disabledReason}
         </p>
@@ -134,8 +157,9 @@ const AlertItem = memo(function AlertItem({ alert, onBlockIp }) {
   )
 }, isSameAlertView)
 
-function CriticalAlertsPanel({ alerts, burstThreshold, onBlockIp }) {
+function CriticalAlertsPanel({ alerts, burstThreshold, onBlockIp, onUnblockIp }) {
   const activeCount = useMemo(() => alerts.filter(isActionableAlert).length, [alerts])
+  const [unblockTarget, setUnblockTarget] = useState(null)
 
   return (
     <section
@@ -162,11 +186,26 @@ function CriticalAlertsPanel({ alerts, burstThreshold, onBlockIp }) {
       {alerts.length > 0 ? (
         <ul className="relative grid min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-y-auto p-3">
           {alerts.map((alert) => (
-            <AlertItem key={alert.ip} alert={alert} onBlockIp={onBlockIp} />
+            <AlertItem
+              key={alert.ip}
+              alert={alert}
+              onBlockIp={onBlockIp}
+              onUnblockIp={onUnblockIp ? setUnblockTarget : undefined}
+            />
           ))}
         </ul>
       ) : (
         <p className="px-4 py-8 text-center text-sm text-slate-500">탐지된 중요 위협이 없습니다.</p>
+      )}
+      {unblockTarget && (
+        <ConfirmDialog
+          title="차단 해제"
+          description={`${unblockTarget}의 FortiGate 차단 정책을 해제합니다. 위협이 수집 윈도우에 남아 있으면 알람이 다시 Active로 돌아갑니다.`}
+          confirmLabel="차단 해제 (Unblock)"
+          pendingLabel="해제 중..."
+          onConfirm={() => onUnblockIp(unblockTarget)}
+          onClose={() => setUnblockTarget(null)}
+        />
       )}
     </section>
   )
