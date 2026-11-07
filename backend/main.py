@@ -14,13 +14,16 @@ Endpoints:
     POST http://127.0.0.1:8000/api/analyze-threat      -> two-track correlated (kill-chain) AI briefing: cache hit -> 200 now, miss -> 202 + background Gemini
     GET  http://127.0.0.1:8000/api/analyze-threat/{h}  -> poll a background analysis by its analysis key (200 done / 202 pending)
     GET  http://127.0.0.1:8000/api/settings            -> runtime settings + selectable options
-    PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json and apply immediately
+    PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json (thresholds, Gemini model, AI engine) and apply immediately
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
 
 Environment (backend/.env is loaded automatically, see .env.example):
     OMNISYNC_ALLOWED_ORIGINS   comma-separated CORS origins (default: Vite dev server on :5173)
-    GEMINI_API_KEY             Google Gemini API key for /api/analyze-threat
+    GEMINI_API_KEY             Google Gemini API key for /api/analyze-threat (cloud engine, masked data only)
     GEMINI_MODEL               initial Gemini model until one is saved from Settings (default: gemini-3.5-flash-lite)
+    OLLAMA_BASE_URL            on-premise Ollama endpoint (default: http://localhost:11434)
+    OLLAMA_MODEL               Ollama model used by the local engine (default: llama3.1)
+    OMNISYNC_INTERNAL_DOMAINS  comma-separated internal domains to mask before cloud analysis (default: omnisync.io,omnisync.local)
 """
 
 import hashlib
@@ -37,7 +40,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response
 from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, IPvAnyAddress, field_validator
@@ -52,6 +55,7 @@ except ImportError:
 
 from analysis_jobs import AnalysisJobTracker  # noqa: E402
 from auto_response import decide_auto_block  # noqa: E402
+from llm_provider import BaseLLMProvider, create_llm_provider, local_llm_info  # noqa: E402
 from log_collector import DEFAULT_WINDOW_MINUTES, collect_correlated_events, include_trigger_event  # noqa: E402
 from payload_hash import generate_analysis_key, generate_payload_hash  # noqa: E402
 from runtime_config import RUNTIME_CONFIG_PATH, RuntimeConfigStore, RuntimeSettings  # noqa: E402
@@ -68,7 +72,6 @@ from threat_briefing import (  # noqa: E402
     CachedBriefing,
     find_cached_briefing,
     generate_briefing,
-    require_gemini_api_key,
 )
 
 LOG_DIR = BACKEND_DIR / "logs"
@@ -667,6 +670,8 @@ def completed_analysis_body(
         "briefing": cached.briefing.model_dump(),
         "context": cached.context.model_dump() if cached.context else None,
         "model": cached.model,
+        "provider": cached.provider,
+        "masked_item_count": cached.masked_item_count,
         "cached": served_from_cache,
     }
     if auto_response:
@@ -684,14 +689,14 @@ def pending_analysis_body(payload_hash: str, auto_response: dict | None) -> dict
 def run_analysis_job(
     log_event: dict[str, Any],
     payload_hash: str,
-    model_name: str,
+    provider: BaseLLMProvider,
     fast_path_response: dict | None,
     auto_block: bool,
     timeline: list[dict],
 ) -> None:
     """Slow Path worker (FastAPI BackgroundTasks). Everything is caught: a failed job must not hurt the server."""
     try:
-        record = generate_briefing(log_event, payload_hash, model_name, timeline)
+        record = generate_briefing(log_event, payload_hash, provider, timeline)
         auto_response = fast_path_response
         if auto_response is None and auto_block and (reason := decide_auto_block(log_event, record.briefing.risk_level)):
             auto_response = apply_auto_block(log_event, reason)
@@ -708,11 +713,12 @@ def schedule_slow_path(
     background_tasks: BackgroundTasks,
     log_event: dict[str, Any],
     payload_hash: str,
+    provider: BaseLLMProvider,
     fast_path_response: dict | None,
     auto_block: bool,
     timeline: list[dict],
 ) -> None:
-    require_gemini_api_key()
+    provider.ensure_ready()
     start_result = analysis_jobs.try_start(payload_hash)
     if start_result == "full":
         raise BriefingError(429, QUEUE_FULL_MESSAGE)
@@ -721,15 +727,28 @@ def schedule_slow_path(
             run_analysis_job,
             log_event,
             payload_hash,
-            runtime_config.settings.ai_model,
+            provider,
             fast_path_response,
             auto_block,
             timeline,
         )
 
 
+def get_llm_provider() -> BaseLLMProvider:
+    """FastAPI dependency: the engine currently selected in Settings (read per request, so changes apply at once)."""
+    try:
+        return create_llm_provider(runtime_config.settings)
+    except BriefingError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
+
+
 @app.post("/api/analyze-threat")
-def analyze_threat_event(request: ThreatAnalysisRequest, background_tasks: BackgroundTasks, response: Response) -> dict:
+def analyze_threat_event(
+    request: ThreatAnalysisRequest,
+    background_tasks: BackgroundTasks,
+    response: Response,
+    provider: Annotated[BaseLLMProvider, Depends(get_llm_provider)],
+) -> dict:
     try:
         # The analysis key covers the trigger's payload *and* the attacker's multi-vendor timeline: a new stage of
         # the same attack is a cache miss, while a replay of the same incident is a hit.
@@ -744,9 +763,11 @@ def analyze_threat_event(request: ThreatAnalysisRequest, background_tasks: Backg
         if cached:
             return completed_analysis_body(payload_hash, cached, True, auto_response)
 
-        # Slow Path: answer "in progress" right away; Gemini runs after the response is sent.
+        # Slow Path: answer "in progress" right away; the selected LLM engine runs after the response is sent.
         try:
-            schedule_slow_path(background_tasks, request.log, payload_hash, auto_response, request.auto_block, timeline)
+            schedule_slow_path(
+                background_tasks, request.log, payload_hash, provider, auto_response, request.auto_block, timeline
+            )
         except BriefingError as error:
             if auto_response is None:
                 raise
@@ -778,15 +799,20 @@ def get_threat_analysis(payload_hash: Annotated[str, PathParam(pattern=r"^[0-9a-
     return completed_analysis_body(payload_hash, cached, not just_generated, job.response if job else None)
 
 
+def with_local_llm_info(description: dict) -> dict:
+    """Read-only Ollama endpoint/model (from environment variables) so Settings can show what 'Local' means."""
+    return {**description, "options": {**description["options"], "local_llm": local_llm_info()}}
+
+
 @app.get("/api/settings")
 def get_runtime_settings() -> dict:
-    return runtime_config.describe()
+    return with_local_llm_info(runtime_config.describe())
 
 
 @app.put("/api/settings")
 def update_runtime_settings(new_settings: RuntimeSettings) -> dict:
     try:
-        return runtime_config.update(new_settings)
+        return with_local_llm_info(runtime_config.update(new_settings))
     except OSError as error:
         logger.error("Could not persist runtime config: %s", error)
         raise HTTPException(status_code=500, detail="설정 파일을 저장하지 못해 변경을 적용하지 않았습니다.") from error

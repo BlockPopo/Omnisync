@@ -58,9 +58,67 @@ function ThresholdSelector({ options, value, appliedValue, onChange, disabled })
   )
 }
 
+const PROVIDER_TRAITS = {
+  gemini: { badge: '민감 정보 마스킹 후 전송', badgeTone: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30' },
+  ollama: { badge: '외부 전송 없음', badgeTone: 'bg-cyan-500/10 text-cyan-300 ring-cyan-500/30' },
+}
+const FALLBACK_PROVIDER_TRAITS = { badge: null, badgeTone: '' }
+
+function ProviderSelector({ options, localLlm, value, appliedValue, onChange, disabled }) {
+  return (
+    <div className="grid gap-2 lg:grid-cols-2">
+      {options.map((provider) => {
+        const isSelected = provider.id === value
+        const traits = PROVIDER_TRAITS[provider.id] ?? FALLBACK_PROVIDER_TRAITS
+        return (
+          <label
+            key={provider.id}
+            className={`${RADIO_CARD_BASE} flex items-start gap-3 px-4 py-3 ${isSelected ? RADIO_CARD_SELECTED : RADIO_CARD_IDLE}`}
+          >
+            <input
+              type="radio"
+              name="ai-provider"
+              value={provider.id}
+              checked={isSelected}
+              disabled={disabled}
+              onChange={() => onChange(provider.id)}
+              className="sr-only"
+            />
+            <span
+              aria-hidden="true"
+              className={`mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                isSelected ? 'border-cyan-400' : 'border-slate-600'
+              }`}
+            >
+              {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />}
+            </span>
+            <span className="min-w-0 flex-1 space-y-1.5">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold">{provider.label}</span>
+                {provider.id === appliedValue && <AppliedChip />}
+              </span>
+              {traits.badge && (
+                <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${traits.badgeTone}`}>
+                  {traits.badge}
+                </span>
+              )}
+              <span className="block text-xs leading-relaxed text-slate-500">{provider.description}</span>
+              {provider.id === 'ollama' && localLlm && (
+                <span className="block break-all font-mono text-[11px] text-slate-400">
+                  {localLlm.base_url} · {localLlm.model}
+                </span>
+              )}
+            </span>
+          </label>
+        )
+      })}
+    </div>
+  )
+}
+
 function ModelSelector({ options, value, appliedValue, onChange, disabled }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className={`grid gap-2 sm:grid-cols-2 ${disabled ? 'opacity-50' : ''}`}>
       {options.map((model) => {
         const isSelected = model.id === value
         return (
@@ -144,6 +202,7 @@ function SaveBar({ isDirty, isSaving, saveError, updatedAt, onReset }) {
 
 function RuntimeSettingsForm({ settings }) {
   const { remote, draft, saveState, isDirty, updateDraft, resetDraft, save } = settings
+  const isGeminiEngine = draft.aiProvider === 'gemini'
   const handleSubmit = (event) => {
     event.preventDefault()
     save()
@@ -164,15 +223,32 @@ function RuntimeSettingsForm({ settings }) {
         />
       </SettingField>
       <SettingField
+        title="AI 분석 엔진 (AI Engine)"
+        description="위협 분석을 수행할 엔진입니다. 클라우드 엔진은 사설 IP·이메일·사내 도메인을 가명 토큰으로 바꾼 데이터만 외부로 보내고, 로컬 엔진은 폐쇄망 안에서 원본 그대로 처리합니다. 저장 후 다음 분석부터 적용됩니다."
+      >
+        <ProviderSelector
+          options={remote.options.providers}
+          localLlm={remote.options.localLlm}
+          value={draft.aiProvider}
+          appliedValue={remote.saved.aiProvider}
+          onChange={(aiProvider) => updateDraft({ aiProvider })}
+          disabled={saveState.isSaving}
+        />
+      </SettingField>
+      <SettingField
         title="AI 분석 모델 (AI Model)"
-        description="새로 분석하는 위협 로그에 사용할 Gemini 모델입니다. 이미 분석해 캐시에 저장된 공격은 모델을 바꿔도 저장된 결과가 그대로 나오고, 카드에는 생성한 모델이 표시됩니다."
+        description={
+          isGeminiEngine
+            ? '새로 분석하는 위협 로그에 사용할 Gemini 모델입니다. 이미 분석해 캐시에 저장된 공격은 모델을 바꿔도 저장된 결과가 그대로 나오고, 카드에는 생성한 모델이 표시됩니다.'
+            : 'Gemini 모델은 클라우드 엔진을 선택했을 때만 사용합니다. 로컬 엔진의 모델은 서버 환경변수 OLLAMA_MODEL로 지정합니다.'
+        }
       >
         <ModelSelector
           options={remote.options.models}
           value={draft.aiModel}
           appliedValue={remote.saved.aiModel}
           onChange={(aiModel) => updateDraft({ aiModel })}
-          disabled={saveState.isSaving}
+          disabled={saveState.isSaving || !isGeminiEngine}
         />
       </SettingField>
       <SaveBar

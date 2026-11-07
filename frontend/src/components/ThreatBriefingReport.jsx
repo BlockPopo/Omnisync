@@ -242,7 +242,16 @@ function InfrastructureGuide({ items }) {
   )
 }
 
-function BriefingReport({ briefing, context, model, cached }) {
+function EngineBadge({ provider, maskedItemCount }) {
+  if (provider === 'ollama') return <Chip className="bg-cyan-500/10 text-cyan-300">로컬 LLM · 외부 전송 없음</Chip>
+  if (provider === 'gemini') {
+    const maskedLabel = maskedItemCount > 0 ? `민감 정보 ${maskedItemCount}건 마스킹` : '마스킹 적용'
+    return <Chip className="bg-emerald-500/10 text-emerald-300">클라우드 · {maskedLabel}</Chip>
+  }
+  return null
+}
+
+function BriefingReport({ briefing, context, model, provider, maskedItemCount, cached }) {
   const risk = RISK_STYLES[briefing.risk_level]
   const hasKillChain = typeof briefing.kill_chain_story === 'string' && briefing.kill_chain_story.trim() !== ''
   const guideItems = Array.isArray(briefing.infrastructure_guide) ? briefing.infrastructure_guide : []
@@ -256,6 +265,7 @@ function BriefingReport({ briefing, context, model, cached }) {
           <span className={`rounded-md px-2 py-0.5 text-xs font-bold ring-1 ring-inset ${risk.tone}`}>
             위험도 {risk.label} · {briefing.risk_level}
           </span>
+          <EngineBadge provider={provider} maskedItemCount={maskedItemCount} />
           <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-400">{model}</span>
           {cached && <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-500">캐시됨</span>}
         </div>

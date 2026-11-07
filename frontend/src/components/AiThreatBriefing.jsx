@@ -67,6 +67,8 @@ function useThreatBriefing(log, payload) {
         briefing: result.briefing,
         context: result.context ?? null,
         model: result.model,
+        provider: result.provider ?? null,
+        maskedItemCount: result.masked_item_count ?? 0,
         cached: Boolean(result.cached),
       })
     } catch (error) {
@@ -97,7 +99,7 @@ function Spinner() {
 }
 
 function AnalyzeButton({ isLoading, elapsedSeconds, onClick }) {
-  const label = isLoading ? `Gemini 분석 중... ${elapsedSeconds}s` : '✨ AI 위협 분석 요약'
+  const label = isLoading ? `AI 분석 중... ${elapsedSeconds}s` : '✨ AI 위협 분석 요약'
   return (
     <button
       type="button"
@@ -159,7 +161,7 @@ function AiThreatBriefing({ log, payload }) {
           <h3 id="ai-briefing-title" className="text-xs font-semibold uppercase tracking-wider text-slate-300">
             AI Threat Briefing (AI 위협 분석)
           </h3>
-          <p className="mt-0.5 text-[11px] text-slate-500">같은 IP의 전 벤더 로그 이력을 Gemini에 함께 전달해 킬체인 연관 분석과 근본 조치 가이드를 제공합니다.</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">같은 IP의 전 벤더 로그 이력을 AI에 함께 전달해 킬체인 연관 분석과 근본 조치 가이드를 제공합니다. 엔진은 Settings에서 선택합니다.</p>
         </div>
         <AnalyzeButton
           isLoading={state.status === 'loading'}
@@ -175,6 +177,8 @@ function AiThreatBriefing({ log, payload }) {
             briefing={state.briefing}
             context={state.context}
             model={state.model}
+            provider={state.provider}
+            maskedItemCount={state.maskedItemCount}
             cached={state.cached}
           />}
       </div>

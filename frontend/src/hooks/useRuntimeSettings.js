@@ -5,17 +5,19 @@ function toClientSettings(payload) {
   const settings = payload?.settings ?? {}
   const options = payload?.options ?? {}
   return {
-    saved: { alertThreshold: settings.alert_threshold, aiModel: settings.ai_model },
+    saved: { alertThreshold: settings.alert_threshold, aiModel: settings.ai_model, aiProvider: settings.ai_provider },
     options: {
       thresholds: Array.isArray(options.alert_thresholds) ? options.alert_thresholds : [],
       models: Array.isArray(options.ai_models) ? options.ai_models : [],
+      providers: Array.isArray(options.ai_providers) ? options.ai_providers : [],
+      localLlm: options.local_llm ?? null,
     },
     updatedAt: payload?.updated_at ?? null,
   }
 }
 
 function isSameSettings(a, b) {
-  return a?.alertThreshold === b?.alertThreshold && a?.aiModel === b?.aiModel
+  return a?.alertThreshold === b?.alertThreshold && a?.aiModel === b?.aiModel && a?.aiProvider === b?.aiProvider
 }
 
 /** Loads server-owned runtime settings, tracks an editable draft, and saves it back. */

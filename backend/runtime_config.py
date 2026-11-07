@@ -31,6 +31,18 @@ AI_MODEL_OPTIONS = {
 }
 DEFAULT_AI_MODEL = "gemini-3.5-flash-lite"
 
+AI_PROVIDER_OPTIONS = {
+    "gemini": {
+        "label": "Cloud: Gemini (Masked)",
+        "description": "Google Gemini 클라우드 API. 사설 IP·이메일·사내 도메인을 가명 토큰으로 치환한 데이터만 전송하고, 결과는 서버에서 원본으로 복원합니다.",
+    },
+    "ollama": {
+        "label": "Local: Ollama (Closed Network)",
+        "description": "사내에 구축한 Ollama 로컬 LLM. 로그가 외부로 나가지 않으므로 마스킹 없이 원본을 분석합니다. Ollama가 실행 중이어야 합니다.",
+    },
+}
+DEFAULT_AI_PROVIDER = "gemini"
+
 
 def env_default_ai_model() -> str:
     env_model = os.getenv("GEMINI_MODEL", "").strip()
@@ -40,6 +52,7 @@ def env_default_ai_model() -> str:
 class RuntimeSettings(BaseModel):
     alert_threshold: int = Field(default=DEFAULT_ALERT_THRESHOLD)
     ai_model: str = Field(default_factory=env_default_ai_model)
+    ai_provider: str = Field(default=DEFAULT_AI_PROVIDER)
 
     @field_validator("alert_threshold")
     @classmethod
@@ -55,11 +68,19 @@ class RuntimeSettings(BaseModel):
             raise ValueError(f"ai_model must be one of {list(AI_MODEL_OPTIONS)}")
         return model
 
+    @field_validator("ai_provider")
+    @classmethod
+    def provider_in_options(cls, provider: str) -> str:
+        if provider not in AI_PROVIDER_OPTIONS:
+            raise ValueError(f"ai_provider must be one of {list(AI_PROVIDER_OPTIONS)}")
+        return provider
+
 
 def settings_options() -> dict:
     return {
         "alert_thresholds": list(ALERT_THRESHOLD_OPTIONS),
         "ai_models": [{"id": model, "description": description} for model, description in AI_MODEL_OPTIONS.items()],
+        "ai_providers": [{"id": provider, **details} for provider, details in AI_PROVIDER_OPTIONS.items()],
     }
 
 

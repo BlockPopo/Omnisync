@@ -167,7 +167,11 @@ function Show-RuntimeSettings {
         Write-Detail "⚠ $RuntimeConfigPath 를 읽지 못했습니다. 서버가 기본값으로 시작합니다." Yellow
         return
     }
-    Write-Detail "저장된 런타임 설정: 탐지 임계치 $($settings.alert_threshold)회 · AI 모델 $($settings.ai_model)"
+    $aiEngine = if ($settings.ai_provider -eq 'ollama') { '로컬 Ollama' } else { "Gemini $($settings.ai_model) (마스킹)" }
+    Write-Detail "저장된 런타임 설정: 탐지 임계치 $($settings.alert_threshold)회 · AI 엔진 $aiEngine"
+    if ($settings.ai_provider -eq 'ollama') {
+        Write-Detail "⚠ AI 엔진이 로컬 Ollama입니다. Ollama가 실행 중이 아니면 AI 분석이 '로컬 LLM 연결 실패'로 끝납니다. 리허설한 캐시는 영향이 없습니다." Yellow
+    }
     if ([int]$settings.alert_threshold -gt $ScenarioBlockedEventsPerIp) {
         Write-Detail "⚠ 임계치가 시나리오 공격의 차단 건수(${ScenarioBlockedEventsPerIp}건)보다 높아 중요 알람이 뜨지 않습니다. Settings에서 5회 이하로 바꾸세요." Yellow
     }

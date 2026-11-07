@@ -59,10 +59,10 @@ export function fetchRuntimeSettings(signal) {
   return requestJson('/api/settings', { signal })
 }
 
-export function putRuntimeSettings({ alertThreshold, aiModel }) {
+export function putRuntimeSettings({ alertThreshold, aiModel, aiProvider }) {
   return requestJson('/api/settings', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ alert_threshold: alertThreshold, ai_model: aiModel }),
+    body: JSON.stringify({ alert_threshold: alertThreshold, ai_model: aiModel, ai_provider: aiProvider }),
   })
 }

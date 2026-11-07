@@ -65,7 +65,10 @@ function Settings() {
   const windowLineLimit = metrics?.window_line_limit
 
   const announceSaved = useCallback(
-    (saved) => notify({ variant: 'settingsSaved', summary: `임계치 ${saved.alertThreshold}회 · AI 모델 ${saved.aiModel}` }),
+    (saved) => {
+      const engine = saved.aiProvider === 'ollama' ? '로컬 Ollama' : `Gemini ${saved.aiModel} (마스킹)`
+      notify({ variant: 'settingsSaved', summary: `임계치 ${saved.alertThreshold}회 · AI 엔진 ${engine}` })
+    },
     [notify],
   )
   const runtimeSettings = useRuntimeSettings({ onSaved: announceSaved })
