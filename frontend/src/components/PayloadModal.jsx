@@ -130,7 +130,7 @@ function SectionHeading({ id, title, caption }) {
   )
 }
 
-function PayloadModal({ log, onClose }) {
+function PayloadModal({ log, isIpBlocked, onClose }) {
   const payload = useMemo(() => extractSuspiciousPayload(log), [log])
   const rawLogJson = useMemo(() => JSON.stringify(log, null, 2), [log])
   const [hash, setHash] = useState(null)
@@ -220,7 +220,7 @@ function PayloadModal({ log, onClose }) {
             <HashBadge hash={hash} />
           </section>
 
-          <AiThreatBriefing log={log} payload={payload.value} />
+          <AiThreatBriefing log={log} payload={payload.value} isIpBlocked={isIpBlocked} />
 
           <section aria-labelledby="raw-log-title" className="space-y-3">
             <SectionHeading id="raw-log-title" title="Raw Log Data (전체 원본 로그)" caption="Normalized CEF · JSON" />

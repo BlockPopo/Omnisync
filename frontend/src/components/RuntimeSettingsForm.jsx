@@ -1,3 +1,6 @@
+import { useOllamaModel } from '../hooks/useOllamaModel.js'
+import OllamaModelPanel from './OllamaModelPanel.jsx'
+
 const RADIO_CARD_BASE =
   'cursor-pointer rounded-md border transition-colors duration-200 focus-within:ring-2 focus-within:ring-cyan-400/60'
 const RADIO_CARD_IDLE = 'border-slate-700 bg-slate-900/40 text-slate-400 hover:border-slate-500 hover:text-slate-200'
@@ -105,7 +108,7 @@ function ProviderSelector({ options, localLlm, value, appliedValue, onChange, di
               <span className="block text-xs leading-relaxed text-slate-500">{provider.description}</span>
               {provider.id === 'ollama' && localLlm && (
                 <span className="block break-all font-mono text-[11px] text-slate-400">
-                  {localLlm.base_url} · {localLlm.model}
+                  {localLlm.base_url}
                 </span>
               )}
             </span>
@@ -161,7 +164,7 @@ function Spinner() {
   return <span aria-hidden="true" className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/30 border-t-slate-900" />
 }
 
-function SaveBar({ isDirty, isSaving, saveError, updatedAt, onReset }) {
+function SaveBar({ isDirty, canSave, isSaving, saveError, updatedAt, onReset }) {
   const savedAtLabel = formatSavedAt(updatedAt)
   const statusText = isDirty
     ? '저장되지 않은 변경 사항이 있습니다.'
@@ -189,7 +192,7 @@ function SaveBar({ isDirty, isSaving, saveError, updatedAt, onReset }) {
         </button>
         <button
           type="submit"
-          disabled={!isDirty || isSaving}
+          disabled={!isDirty || !canSave || isSaving}
           className="flex items-center gap-2 rounded-md bg-cyan-500 px-4 py-1.5 text-xs font-semibold text-slate-900 shadow-lg shadow-cyan-500/20 transition-colors duration-200 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none"
         >
           {isSaving && <Spinner />}
@@ -203,6 +206,9 @@ function SaveBar({ isDirty, isSaving, saveError, updatedAt, onReset }) {
 function RuntimeSettingsForm({ settings }) {
   const { remote, draft, saveState, isDirty, updateDraft, resetDraft, save } = settings
   const isGeminiEngine = draft.aiProvider === 'gemini'
+  const isOllamaEngine = draft.aiProvider === 'ollama'
+  const ollama = useOllamaModel({ model: draft.ollamaModel, enabled: isOllamaEngine })
+  const canSave = !isOllamaEngine || ollama.isValid
   const handleSubmit = (event) => {
     event.preventDefault()
     save()
@@ -235,12 +241,25 @@ function RuntimeSettingsForm({ settings }) {
           disabled={saveState.isSaving}
         />
       </SettingField>
+      {isOllamaEngine && (
+        <SettingField
+          title="로컬 모델 (Ollama Model)"
+          description="로컬 엔진이 사용할 Ollama 모델 이름입니다. 로컬에 없는 모델이면 아래에서 바로 내려받을 수 있습니다. 저장 후 다음 분석부터 적용됩니다."
+        >
+          <OllamaModelPanel
+            value={draft.ollamaModel ?? ''}
+            onChange={(ollamaModel) => updateDraft({ ollamaModel })}
+            disabled={saveState.isSaving}
+            ollama={ollama}
+          />
+        </SettingField>
+      )}
       <SettingField
         title="AI 분석 모델 (AI Model)"
         description={
           isGeminiEngine
             ? '새로 분석하는 위협 로그에 사용할 Gemini 모델입니다. 이미 분석해 캐시에 저장된 공격은 모델을 바꿔도 저장된 결과가 그대로 나오고, 카드에는 생성한 모델이 표시됩니다.'
-            : 'Gemini 모델은 클라우드 엔진을 선택했을 때만 사용합니다. 로컬 엔진의 모델은 서버 환경변수 OLLAMA_MODEL로 지정합니다.'
+            : 'Gemini 모델은 클라우드 엔진을 선택했을 때만 사용합니다. 로컬 엔진의 모델은 위의 "로컬 모델" 항목에서 지정합니다.'
         }
       >
         <ModelSelector
@@ -253,6 +272,7 @@ function RuntimeSettingsForm({ settings }) {
       </SettingField>
       <SaveBar
         isDirty={isDirty}
+        canSave={canSave}
         isSaving={saveState.isSaving}
         saveError={saveState.error}
         updatedAt={remote.updatedAt}

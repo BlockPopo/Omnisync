@@ -14,7 +14,9 @@ Endpoints:
     POST http://127.0.0.1:8000/api/analyze-threat      -> two-track correlated (kill-chain) AI briefing: cache hit -> 200 now, miss -> 202 + background Gemini
     GET  http://127.0.0.1:8000/api/analyze-threat/{h}  -> poll a background analysis by its analysis key (200 done / 202 pending)
     GET  http://127.0.0.1:8000/api/settings            -> runtime settings + selectable options
-    PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json (thresholds, Gemini model, AI engine) and apply immediately
+    PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json (thresholds, Gemini model, AI engine, Ollama model) and apply immediately
+    GET  http://127.0.0.1:8000/api/ollama/tags         -> installed Ollama models, whether the chosen one is installed, and its download progress (503 if Ollama is not running)
+    POST http://127.0.0.1:8000/api/ollama/pull         -> start downloading a missing Ollama model in the background (202; progress is read via /api/ollama/tags)
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
 
 Environment (backend/.env is loaded automatically, see .env.example):
@@ -22,7 +24,7 @@ Environment (backend/.env is loaded automatically, see .env.example):
     GEMINI_API_KEY             Google Gemini API key for /api/analyze-threat (cloud engine, masked data only)
     GEMINI_MODEL               initial Gemini model until one is saved from Settings (default: gemini-3.5-flash-lite)
     OLLAMA_BASE_URL            on-premise Ollama endpoint (default: http://localhost:11434)
-    OLLAMA_MODEL               Ollama model used by the local engine (default: llama3.1)
+    OLLAMA_MODEL               initial Ollama model until one is saved from Settings (default: llama3.1)
     OMNISYNC_INTERNAL_DOMAINS  comma-separated internal domains to mask before cloud analysis (default: omnisync.io,omnisync.local)
 """
 
@@ -42,6 +44,7 @@ from typing import Annotated, Any
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response
 from fastapi import Path as PathParam
+from fastapi import Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, IPvAnyAddress, field_validator
 
@@ -57,6 +60,15 @@ from analysis_jobs import AnalysisJobTracker  # noqa: E402
 from auto_response import decide_auto_block  # noqa: E402
 from llm_provider import BaseLLMProvider, create_llm_provider, local_llm_info  # noqa: E402
 from log_collector import DEFAULT_WINDOW_MINUTES, collect_correlated_events, include_trigger_event  # noqa: E402
+from ollama_models import (  # noqa: E402
+    MODEL_NAME_PATTERN,
+    OllamaAdminError,
+    OllamaPullTracker,
+    is_model_installed,
+    list_installed_models,
+    ollama_base_url,
+    run_pull,
+)
 from payload_hash import generate_analysis_key, generate_payload_hash  # noqa: E402
 from runtime_config import RUNTIME_CONFIG_PATH, RuntimeConfigStore, RuntimeSettings  # noqa: E402
 from soar_registry import (  # noqa: E402
@@ -574,6 +586,7 @@ configure_logging()
 soar_registry = SoarBlockRegistry(SOAR_STORE_PATH)
 runtime_config = RuntimeConfigStore(RUNTIME_CONFIG_PATH)
 analysis_jobs = AnalysisJobTracker()
+ollama_pulls = OllamaPullTracker()
 
 app = FastAPI(title="OmniSync API", version="0.3.0")
 app.add_middleware(
@@ -816,6 +829,52 @@ def update_runtime_settings(new_settings: RuntimeSettings) -> dict:
     except OSError as error:
         logger.error("Could not persist runtime config: %s", error)
         raise HTTPException(status_code=500, detail="설정 파일을 저장하지 못해 변경을 적용하지 않았습니다.") from error
+
+
+class OllamaPullRequest(BaseModel):
+    model: str | None = Field(default=None, pattern=MODEL_NAME_PATTERN.pattern)
+
+
+def fetch_installed_ollama_models(base_url: str) -> list[str]:
+    try:
+        return list_installed_models(base_url)
+    except OllamaAdminError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
+
+
+def ollama_model_body(base_url: str, model: str, installed_models: list[str]) -> dict:
+    pull = ollama_pulls.get(model)
+    return {
+        "base_url": base_url,
+        "model": model,
+        "installed_models": installed_models,
+        "model_installed": is_model_installed(installed_models, model),
+        "pull": pull.to_body() if pull else None,
+    }
+
+
+@app.get("/api/ollama/tags")
+def get_ollama_tags(model: Annotated[str | None, Query(pattern=MODEL_NAME_PATTERN.pattern)] = None) -> dict:
+    """Installed models plus the state of `model` (default: the one saved in Settings), including a running download."""
+    base_url = ollama_base_url()
+    return ollama_model_body(base_url, model or runtime_config.settings.ollama_model, fetch_installed_ollama_models(base_url))
+
+
+@app.post("/api/ollama/pull")
+def start_ollama_pull(request: OllamaPullRequest, background_tasks: BackgroundTasks, response: Response) -> dict:
+    base_url = ollama_base_url()
+    model = request.model or runtime_config.settings.ollama_model
+    installed_models = fetch_installed_ollama_models(base_url)
+    if is_model_installed(installed_models, model):
+        return ollama_model_body(base_url, model, installed_models)
+
+    start_result, _ = ollama_pulls.try_start(model)
+    if start_result == "full":
+        raise HTTPException(status_code=429, detail="이미 여러 모델을 내려받는 중입니다. 완료된 뒤 다시 시도하세요.")
+    if start_result == "started":
+        background_tasks.add_task(run_pull, base_url, model, ollama_pulls)
+    response.status_code = 202
+    return ollama_model_body(base_url, model, installed_models)
 
 
 def print_normalized_logs() -> None:

@@ -143,7 +143,7 @@ function BriefingError({ message, onRetry }) {
   )
 }
 
-function AiThreatBriefing({ log, payload }) {
+function AiThreatBriefing({ log, payload, isIpBlocked }) {
   const { state, requestBriefing } = useThreatBriefing(log, payload)
   const elapsedSeconds = useElapsedSeconds(state.status === 'loading' ? state.startedAt : null)
   const resultRef = useRef(null)
@@ -174,6 +174,8 @@ function AiThreatBriefing({ log, payload }) {
         {state.status === 'loading' && <BriefingSkeleton />}
         {state.status === 'error' && <BriefingError message={state.message} onRetry={requestBriefing} />}
         {state.status === 'success' && <BriefingReport
+            log={log}
+            isIpBlocked={isIpBlocked}
             briefing={state.briefing}
             context={state.context}
             model={state.model}

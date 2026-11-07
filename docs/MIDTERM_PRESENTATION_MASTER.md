@@ -310,7 +310,7 @@ try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/response/blo
 | 차단 버튼이 회색 `Inactive (종료됨)` | 공격 로그가 1,000줄 윈도우 밖으로 밀려남 | `attack.ps1` 재실행 → 수 초 안에 `ACTIVE`로 복귀 |
 | AI 버튼 결과에 `캐시됨` 배지가 없고 느림 | 리허설 때 그 로그를 분석하지 않음 | 2~8초 기다리면 됨. 🎤 "실시간으로 Gemini가 분석 중입니다" |
 | `AI 분석 실패: Gemini 서버에 연결할 수 없습니다` | 현장 네트워크 단절 + 캐시 없음 | **리허설한 SQLi 로그로 바꿔서** 다시 클릭(캐시에서 0초) |
-| `AI 분석 실패: 로컬 LLM 연결 실패 ... (HTTP 503)` | Settings의 AI 엔진이 `Local: Ollama`인데 Ollama가 없거나 꺼져 있음 | `Settings` → `Cloud: Gemini (Masked)` → 저장. (Ollama를 쓸 때는 `ollama serve` 실행 후 `OLLAMA_MODEL` 모델을 `ollama pull`) |
+| `AI 분석 실패: 로컬 LLM 연결 실패 ... (HTTP 503)` | Settings의 AI 엔진이 `Local: Ollama`인데 Ollama가 없거나 꺼져 있음 | `Settings` → `Cloud: Gemini (Masked)` → 저장. (Ollama를 쓸 때는 Ollama 실행 후 Settings의 `로컬 모델` 칸에서 `[모델 다운로드]`로 내려받기. 터미널에서는 `ollama pull <모델>`) |
 | `AI 분석 실패: Gemini API 키가 유효하지 않거나 권한이 없습니다 (HTTP 502)` | `backend\.env`의 키가 폐기·교체됨 | 새 키를 `.env`에 넣고 `start.ps1` 재실행. 캐시된 로그는 키 없이도 0초로 열립니다 |
 | `AI 분석 실패: ... 호출 한도를 초과했습니다` (429) | 무료 할당량 소진 | 위와 동일하게 캐시된 로그로 시연 |
 | 화면 갱신이 멈춤 | 브라우저 창 최소화 또는 탭 전환 | 브라우저 창을 다시 앞으로 → 즉시 재개 |

@@ -231,6 +231,7 @@ export function useSocMonitor() {
     error,
     lastSyncedAt,
     alerts,
+    blockedIps,
     burstThreshold,
     blockMaliciousIp,
     unblockMaliciousIp,

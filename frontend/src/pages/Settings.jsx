@@ -66,7 +66,7 @@ function Settings() {
 
   const announceSaved = useCallback(
     (saved) => {
-      const engine = saved.aiProvider === 'ollama' ? '로컬 Ollama' : `Gemini ${saved.aiModel} (마스킹)`
+      const engine = saved.aiProvider === 'ollama' ? `로컬 Ollama ${saved.ollamaModel}` : `Gemini ${saved.aiModel} (마스킹)`
       notify({ variant: 'settingsSaved', summary: `임계치 ${saved.alertThreshold}회 · AI 엔진 ${engine}` })
     },
     [notify],

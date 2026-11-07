@@ -20,6 +20,7 @@ from typing import ClassVar
 import httpx
 
 from masking_utils import mask_sensitive_data
+from ollama_models import env_default_ollama_model, ollama_base_url
 from runtime_config import RuntimeSettings
 from threat_briefing import RESPONSE_SCHEMA, SYSTEM_INSTRUCTION, BriefingError, ThreatBriefing, parse_briefing
 
@@ -28,13 +29,18 @@ logger = logging.getLogger("omnisync.llm")
 GEMINI_TIMEOUT_SECONDS = 60
 GENERATION_TEMPERATURE = 0.2
 
-OLLAMA_BASE_URL_ENV = "OLLAMA_BASE_URL"
-OLLAMA_MODEL_ENV = "OLLAMA_MODEL"
-OLLAMA_DEFAULT_BASE_URL = "http://localhost:11434"
-OLLAMA_DEFAULT_MODEL = "llama3.1"
 OLLAMA_GENERATE_PATH = "/api/generate"
 OLLAMA_CONNECT_TIMEOUT_SECONDS = 5.0
 OLLAMA_READ_TIMEOUT_SECONDS = 100.0
+# Small local models loop on a long timeline prompt: a larger context keeps the whole prompt, the repeat penalty
+# breaks sentence loops, and the output cap guarantees a bounded (and then rejected) answer instead of a timeout.
+OLLAMA_GENERATION_OPTIONS = {
+    "temperature": GENERATION_TEMPERATURE,
+    "num_ctx": 8192,
+    "num_predict": 2048,
+    "repeat_penalty": 1.2,
+    "repeat_last_n": 256,
+}
 
 LOCAL_LLM_CONNECTION_MESSAGE = "로컬 LLM 연결 실패"
 
@@ -152,12 +158,6 @@ class GeminiProvider(BaseLLMProvider):
         return response.text
 
 
-def ollama_endpoint() -> tuple[str, str]:
-    base_url = os.getenv(OLLAMA_BASE_URL_ENV, "").strip() or OLLAMA_DEFAULT_BASE_URL
-    model_name = os.getenv(OLLAMA_MODEL_ENV, "").strip() or OLLAMA_DEFAULT_MODEL
-    return base_url.rstrip("/"), model_name
-
-
 class OllamaProvider(BaseLLMProvider):
     """On-premise engine (skeleton): POST {base_url}/api/generate. Data never leaves the closed network."""
 
@@ -169,9 +169,8 @@ class OllamaProvider(BaseLLMProvider):
         model_name: str | None = None,
         transport: httpx.BaseTransport | None = None,
     ):
-        default_url, default_model = ollama_endpoint()
-        self._base_url = (base_url or default_url).rstrip("/")
-        self._model_name = model_name or default_model
+        self._base_url = (base_url or ollama_base_url()).rstrip("/")
+        self._model_name = model_name or env_default_ollama_model()
         self._transport = transport
 
     @property
@@ -185,7 +184,7 @@ class OllamaProvider(BaseLLMProvider):
             "prompt": prompt,
             "stream": False,
             "format": RESPONSE_SCHEMA,
-            "options": {"temperature": GENERATION_TEMPERATURE},
+            "options": OLLAMA_GENERATION_OPTIONS,
         }
         timeout = httpx.Timeout(OLLAMA_READ_TIMEOUT_SECONDS, connect=OLLAMA_CONNECT_TIMEOUT_SECONDS)
         try:
@@ -217,7 +216,7 @@ class OllamaProvider(BaseLLMProvider):
 
 PROVIDER_FACTORIES: dict[str, Callable[[RuntimeSettings], BaseLLMProvider]] = {
     GeminiProvider.provider_id: lambda settings: GeminiProvider(settings.ai_model),
-    OllamaProvider.provider_id: lambda settings: OllamaProvider(),
+    OllamaProvider.provider_id: lambda settings: OllamaProvider(model_name=settings.ollama_model),
 }
 
 
@@ -230,5 +229,4 @@ def create_llm_provider(settings: RuntimeSettings) -> BaseLLMProvider:
 
 
 def local_llm_info() -> dict[str, str]:
-    base_url, model_name = ollama_endpoint()
-    return {"base_url": base_url, "model": model_name}
+    return {"base_url": ollama_base_url()}

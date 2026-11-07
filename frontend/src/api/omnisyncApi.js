@@ -15,6 +15,7 @@ async function requestJson(path, options) {
     const detail = await readErrorDetail(response)
     const error = new Error(detail ? `${detail} (HTTP ${response.status})` : `HTTP ${response.status}`)
     error.status = response.status
+    error.detail = detail
     throw error
   }
   return response.json()
@@ -59,10 +60,28 @@ export function fetchRuntimeSettings(signal) {
   return requestJson('/api/settings', { signal })
 }
 
-export function putRuntimeSettings({ alertThreshold, aiModel, aiProvider }) {
+export function putRuntimeSettings({ alertThreshold, aiModel, aiProvider, ollamaModel }) {
   return requestJson('/api/settings', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ alert_threshold: alertThreshold, ai_model: aiModel, ai_provider: aiProvider }),
+    body: JSON.stringify({
+      alert_threshold: alertThreshold,
+      ai_model: aiModel,
+      ai_provider: aiProvider,
+      ollama_model: ollamaModel,
+    }),
+  })
+}
+
+/** Installed Ollama models plus the state (installed / downloading / failed) of `model`. HTTP 503 = Ollama is not running. */
+export function fetchOllamaStatus(model, signal) {
+  return requestJson(`/api/ollama/tags?model=${encodeURIComponent(model)}`, { signal })
+}
+
+export function postOllamaPull(model) {
+  return requestJson('/api/ollama/pull', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model }),
   })
 }

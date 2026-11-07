@@ -43,7 +43,7 @@ function useLogFilters() {
 
 function ThreatLogs() {
   usePageTitle('Threat Logs')
-  const { logs, isLoading, error } = useSocData()
+  const { logs, isLoading, error, blockedIps } = useSocData()
   const [selectedLog, setSelectedLog] = useState(null)
   const { vendor, ipQuery, setVendor, setIpQuery, resetFilters } = useLogFilters()
   const replay = useReplay(logs)
@@ -95,7 +95,14 @@ function ThreatLogs() {
           />
         )}
       </LiveDataGate>
-      {selectedLog && <PayloadModal key={selectedLog.Event_ID} log={selectedLog} onClose={closePayloadModal} />}
+      {selectedLog && (
+        <PayloadModal
+          key={selectedLog.Event_ID}
+          log={selectedLog}
+          isIpBlocked={blockedIps.has(selectedLog.Source_IP)}
+          onClose={closePayloadModal}
+        />
+      )}
     </div>
   )
 }

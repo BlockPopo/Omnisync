@@ -13,6 +13,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from json_store import quarantine, read_versioned_document, write_document_atomic
+from ollama_models import env_default_ollama_model, is_valid_model_name
 
 logger = logging.getLogger("omnisync.config")
 
@@ -53,6 +54,7 @@ class RuntimeSettings(BaseModel):
     alert_threshold: int = Field(default=DEFAULT_ALERT_THRESHOLD)
     ai_model: str = Field(default_factory=env_default_ai_model)
     ai_provider: str = Field(default=DEFAULT_AI_PROVIDER)
+    ollama_model: str = Field(default_factory=env_default_ollama_model)
 
     @field_validator("alert_threshold")
     @classmethod
@@ -74,6 +76,14 @@ class RuntimeSettings(BaseModel):
         if provider not in AI_PROVIDER_OPTIONS:
             raise ValueError(f"ai_provider must be one of {list(AI_PROVIDER_OPTIONS)}")
         return provider
+
+    @field_validator("ollama_model")
+    @classmethod
+    def ollama_model_is_valid_name(cls, model: str) -> str:
+        cleaned = model.strip()
+        if not is_valid_model_name(cleaned):
+            raise ValueError("ollama_model must look like 'llama3.1' or 'qwen2.5:7b'")
+        return cleaned
 
 
 def settings_options() -> dict:

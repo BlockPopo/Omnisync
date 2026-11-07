@@ -1,59 +1,43 @@
-import { useId, useState } from 'react'
-import { RISK_STYLES } from '../utils/briefing.js'
+import { useCallback, useEffect, useId, useState } from 'react'
+import {
+  FALLBACK_GUIDE_AREA,
+  GUIDE_AREA_LABELS,
+  PHASE_LABELS,
+  PRIORITY_LABELS,
+  RISK_STYLES,
+  formatClock,
+  isValidBriefing,
+  sortGuideItems,
+  toParagraphs,
+} from '../utils/briefing.js'
 
-const PHASE_LABELS = {
-  RECONNAISSANCE: '정찰',
-  INITIAL_ACCESS: '초기 침투',
-  EXECUTION: '실행',
-  PERSISTENCE: '지속성 확보',
-  PRIVILEGE_ESCALATION: '권한 상승',
-  DEFENSE_EVASION: '방어 회피',
-  CREDENTIAL_ACCESS: '자격 증명 탈취',
-  DISCOVERY: '내부 탐색',
-  LATERAL_MOVEMENT: '내부 이동',
-  COLLECTION: '정보 수집',
-  COMMAND_AND_CONTROL: 'C2 통신',
-  EXFILTRATION: '데이터 유출',
-  IMPACT: '영향·파괴',
+const GUIDE_AREA_TONES = {
+  FIREWALL: 'bg-orange-500/15 text-orange-300 ring-orange-500/40',
+  WEB_SERVER: 'bg-cyan-500/15 text-cyan-300 ring-cyan-500/40',
+  EMAIL: 'bg-fuchsia-500/15 text-fuchsia-300 ring-fuchsia-500/40',
+  ENDPOINT: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/40',
+  GENERAL: 'bg-slate-500/20 text-slate-300 ring-slate-500/40',
 }
 
-const GUIDE_AREA_STYLES = {
-  FIREWALL: { label: '방화벽 정책', tone: 'bg-orange-500/15 text-orange-300 ring-orange-500/40' },
-  WEB_SERVER: { label: '웹 서버 설정', tone: 'bg-cyan-500/15 text-cyan-300 ring-cyan-500/40' },
-  EMAIL: { label: '이메일 보안', tone: 'bg-fuchsia-500/15 text-fuchsia-300 ring-fuchsia-500/40' },
-  ENDPOINT: { label: '엔드포인트', tone: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/40' },
-  GENERAL: { label: '일반 보안', tone: 'bg-slate-500/20 text-slate-300 ring-slate-500/40' },
+const PRIORITY_TONES = {
+  HIGH: 'text-rose-300',
+  MEDIUM: 'text-amber-300',
+  LOW: 'text-slate-400',
 }
-const FALLBACK_AREA_STYLE = GUIDE_AREA_STYLES.GENERAL
 
-const PRIORITY_STYLES = {
-  HIGH: { label: '우선순위 높음', rank: 0, tone: 'text-rose-300' },
-  MEDIUM: { label: '우선순위 보통', rank: 1, tone: 'text-amber-300' },
-  LOW: { label: '우선순위 낮음', rank: 2, tone: 'text-slate-400' },
+const REPORT_DOWNLOAD_LABELS = {
+  idle: '📄 보고서 다운로드 (PDF)',
+  generating: 'PDF 생성 중...',
+  done: '✓ 다운로드 완료',
+  error: '📄 다시 시도 (PDF)',
 }
-const FALLBACK_PRIORITY_RANK = 3
+const DOWNLOAD_DONE_FEEDBACK_MS = 2500
+const REPORT_EXPORT_FAILED_MESSAGE = 'PDF 보고서를 생성하지 못했습니다. 잠시 후 다시 시도하세요.'
 
 const SECTION_ACCENTS = {
   rose: { border: 'border-rose-500/30', heading: 'text-rose-300', index: 'bg-rose-500/15 text-rose-300' },
   violet: { border: 'border-violet-500/30', heading: 'text-violet-300', index: 'bg-violet-500/15 text-violet-300' },
   emerald: { border: 'border-emerald-500/30', heading: 'text-emerald-300', index: 'bg-emerald-500/15 text-emerald-300' },
-}
-
-function formatClock(isoTimestamp) {
-  const date = new Date(isoTimestamp)
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
-}
-
-function toParagraphs(text) {
-  return typeof text === 'string' ? text.split(/\n+/).filter((paragraph) => paragraph.trim()) : []
-}
-
-function sortGuideItems(items) {
-  return [...items].sort(
-    (a, b) => (PRIORITY_STYLES[a.priority]?.rank ?? FALLBACK_PRIORITY_RANK) - (PRIORITY_STYLES[b.priority]?.rank ?? FALLBACK_PRIORITY_RANK),
-  )
 }
 
 function Chip({ children, className = 'bg-slate-800 text-slate-300' }) {
@@ -212,13 +196,15 @@ function KillChainAnalysis({ briefing, context }) {
 }
 
 function GuideCard({ item }) {
-  const area = GUIDE_AREA_STYLES[item.area] ?? FALLBACK_AREA_STYLE
-  const priority = PRIORITY_STYLES[item.priority]
+  const areaKey = item.area in GUIDE_AREA_LABELS ? item.area : FALLBACK_GUIDE_AREA
+  const priorityLabel = PRIORITY_LABELS[item.priority]
   return (
     <li className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-900/70 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={`rounded-md px-2 py-0.5 text-xs font-bold ring-1 ring-inset ${area.tone}`}>{area.label}</span>
-        {priority && <span className={`text-[11px] font-semibold ${priority.tone}`}>{priority.label}</span>}
+        <span className={`rounded-md px-2 py-0.5 text-xs font-bold ring-1 ring-inset ${GUIDE_AREA_TONES[areaKey]}`}>
+          {GUIDE_AREA_LABELS[areaKey]}
+        </span>
+        {priorityLabel && <span className={`text-[11px] font-semibold ${PRIORITY_TONES[item.priority]}`}>{priorityLabel}</span>}
       </div>
       <div className="space-y-1">
         <h5 className="text-[11px] font-semibold uppercase tracking-wider text-rose-300/80">취약점 · 설정 미비</h5>
@@ -251,11 +237,60 @@ function EngineBadge({ provider, maskedItemCount }) {
   return null
 }
 
-function BriefingReport({ briefing, context, model, provider, maskedItemCount, cached }) {
+/** Lazy-loads the PDF toolchain (jsPDF + html2canvas) on first click so it never weighs on the dashboard bundle. */
+function useReportDownload(reportProps) {
+  const [status, setStatus] = useState('idle')
+
+  useEffect(() => {
+    if (status !== 'done') return
+    const timer = setTimeout(() => setStatus('idle'), DOWNLOAD_DONE_FEEDBACK_MS)
+    return () => clearTimeout(timer)
+  }, [status])
+
+  const download = useCallback(async () => {
+    setStatus('generating')
+    try {
+      const { downloadIncidentReportPdf } = await import('../utils/incidentReportPdf.js')
+      await downloadIncidentReportPdf(reportProps)
+      setStatus('done')
+    } catch (error) {
+      console.error('Incident report PDF export failed', error)
+      setStatus('error')
+    }
+  }, [reportProps])
+
+  return { status, download }
+}
+
+function DownloadReportButton({ isEnabled, status, onClick }) {
+  const isGenerating = status === 'generating'
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!isEnabled || isGenerating}
+      aria-busy={isGenerating}
+      className="inline-flex items-center gap-1.5 rounded-md bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-200 ring-1 ring-inset ring-cyan-500/40 transition-colors duration-200 hover:bg-cyan-500/20 hover:ring-cyan-400/60 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {REPORT_DOWNLOAD_LABELS[status]}
+    </button>
+  )
+}
+
+function BriefingReport({ log, briefing, context, model, provider, maskedItemCount, cached, isIpBlocked = false }) {
   const risk = RISK_STYLES[briefing.risk_level]
   const hasKillChain = typeof briefing.kill_chain_story === 'string' && briefing.kill_chain_story.trim() !== ''
   const guideItems = Array.isArray(briefing.infrastructure_guide) ? briefing.infrastructure_guide : []
   const stageCount = Array.isArray(briefing.kill_chain_stages) ? briefing.kill_chain_stages.length : 0
+  const { status: downloadStatus, download } = useReportDownload({
+    log,
+    briefing,
+    context,
+    provider,
+    model,
+    maskedItemCount,
+    isIpBlocked,
+  })
 
   return (
     <article className="animate-fade-in space-y-3 rounded-lg border border-violet-500/40 bg-gradient-to-br from-violet-950/50 via-slate-950 to-slate-950 p-4 shadow-lg shadow-violet-950/40">
@@ -268,8 +303,14 @@ function BriefingReport({ briefing, context, model, provider, maskedItemCount, c
           <EngineBadge provider={provider} maskedItemCount={maskedItemCount} />
           <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-400">{model}</span>
           {cached && <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-500">캐시됨</span>}
+          <DownloadReportButton isEnabled={isValidBriefing(briefing)} status={downloadStatus} onClick={download} />
         </div>
       </header>
+      {downloadStatus === 'error' && (
+        <p role="alert" className="rounded-md border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
+          {REPORT_EXPORT_FAILED_MESSAGE}
+        </p>
+      )}
 
       <ReportSection index={1} title="탐지 요약" caption="Detection Summary · 의도·위험성·즉각 조치" accent="rose">
         <DetectionSummary briefing={briefing} />
