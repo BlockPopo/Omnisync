@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { postThreatAnalysis } from '../api/omnisyncApi.js'
+import { fetchThreatAnalysis, postThreatAnalysis } from '../api/omnisyncApi.js'
 
 const RISK_STYLES = {
   CRITICAL: { label: '치명적', tone: 'bg-rose-500/15 text-rose-300 ring-rose-500/40' },
@@ -8,6 +8,45 @@ const RISK_STYLES = {
   LOW: { label: '낮음', tone: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/40' },
 }
 const INVALID_RESPONSE_MESSAGE = 'AI 분석 결과 형식이 올바르지 않습니다.'
+const STILL_PENDING_MESSAGE = 'AI 분석이 지연되고 있습니다. 잠시 후 다시 시도하세요.'
+const PENDING_STATUS = 'pending'
+const POLL_INTERVAL_MS = 1500
+const POLL_TIMEOUT_MS = 120_000
+const MAX_CONSECUTIVE_NETWORK_FAILURES = 3
+
+function abortableDelay(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    }, ms)
+    if (signal.aborted) abort()
+    else signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+/** Slow Path: the server answered "in progress"; poll until the background Gemini analysis finishes. */
+async function waitForBriefing(payloadHash, signal) {
+  const deadline = Date.now() + POLL_TIMEOUT_MS
+  let networkFailures = 0
+
+  while (Date.now() < deadline) {
+    await abortableDelay(POLL_INTERVAL_MS, signal)
+    try {
+      const result = await fetchThreatAnalysis(payloadHash, signal)
+      if (result?.status !== PENDING_STATUS) return result
+      networkFailures = 0
+    } catch (error) {
+      const isFinalError = error.name === 'AbortError' || error.status !== undefined
+      if (isFinalError || ++networkFailures >= MAX_CONSECUTIVE_NETWORK_FAILURES) throw error
+    }
+  }
+  throw new Error(STILL_PENDING_MESSAGE)
+}
 
 function isValidBriefing(briefing) {
   return (
@@ -31,7 +70,10 @@ function useThreatBriefing(log, payload) {
     setState({ status: 'loading', startedAt: Date.now() })
 
     try {
-      const result = await postThreatAnalysis({ log, payload }, controller.signal)
+      let result = await postThreatAnalysis({ log, payload }, controller.signal)
+      if (result?.status === PENDING_STATUS && result.payload_hash) {
+        result = await waitForBriefing(result.payload_hash, controller.signal)
+      }
       if (!isValidBriefing(result?.briefing)) throw new Error(INVALID_RESPONSE_MESSAGE)
       setState({ status: 'success', briefing: result.briefing, model: result.model, cached: Boolean(result.cached) })
     } catch (error) {

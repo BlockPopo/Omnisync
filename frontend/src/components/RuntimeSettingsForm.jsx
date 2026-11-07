@@ -165,7 +165,7 @@ function RuntimeSettingsForm({ settings }) {
       </SettingField>
       <SettingField
         title="AI 분석 모델 (AI Model)"
-        description="AI 위협 분석 브리핑에 사용할 Gemini 모델입니다. 모델마다 캐시가 따로 저장되므로, 바꾸면 리허설 캐시는 다시 만들어야 합니다."
+        description="새로 분석하는 위협 로그에 사용할 Gemini 모델입니다. 이미 분석해 캐시에 저장된 공격은 모델을 바꿔도 저장된 결과가 그대로 나오고, 카드에는 생성한 모델이 표시됩니다."
       >
         <ModelSelector
           options={remote.options.models}

@@ -11,7 +11,8 @@ Endpoints:
     POST   http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: block an alert IP once (409 if already blocked)
     DELETE http://127.0.0.1:8000/api/soar/block/{ip}   -> remove that IP from the block list (404 if it is not blocked)
     GET    http://127.0.0.1:8000/api/response/history  -> SOAR response history (newest first)
-    POST http://127.0.0.1:8000/api/analyze-threat      -> Gemini AI threat briefing for one log event
+    POST http://127.0.0.1:8000/api/analyze-threat      -> two-track AI briefing: cache hit -> 200 now, miss -> 202 + background Gemini
+    GET  http://127.0.0.1:8000/api/analyze-threat/{h}  -> poll a background analysis by payload hash (200 done / 202 pending)
     GET  http://127.0.0.1:8000/api/settings            -> runtime settings + selectable options
     PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json and apply immediately
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
@@ -36,7 +37,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Response
+from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, IPvAnyAddress, field_validator
 
@@ -48,6 +50,9 @@ try:
 except ImportError:
     pass
 
+from analysis_jobs import AnalysisJobTracker  # noqa: E402
+from auto_response import decide_auto_block  # noqa: E402
+from payload_hash import generate_payload_hash  # noqa: E402
 from runtime_config import RUNTIME_CONFIG_PATH, RuntimeConfigStore, RuntimeSettings  # noqa: E402
 from soar_registry import (  # noqa: E402
     BLOCK_POLICY,
@@ -55,8 +60,15 @@ from soar_registry import (  # noqa: E402
     AlreadyBlockedError,
     NotBlockedError,
     SoarBlockRegistry,
+    ensure_blockable,
 )
-from threat_briefing import BriefingError, analyze_threat  # noqa: E402
+from threat_briefing import (  # noqa: E402
+    BriefingError,
+    CachedBriefing,
+    find_cached_briefing,
+    generate_briefing,
+    require_gemini_api_key,
+)
 
 LOG_DIR = BACKEND_DIR / "logs"
 RAW_LOG_PATH = LOG_DIR / "dummy_raw.log"
@@ -491,8 +503,7 @@ class BlockIpRequest(BaseModel):
     @field_validator("ip")
     @classmethod
     def reject_non_blockable(cls, ip: ipaddress.IPv4Address | ipaddress.IPv6Address):
-        if ip.is_unspecified or ip.is_loopback or ip.is_multicast or ip.is_reserved or ip.is_link_local:
-            raise ValueError("loopback, unspecified, multicast, reserved and link-local addresses cannot be blocked")
+        ensure_blockable(ip)
         return ip
 
 
@@ -501,7 +512,9 @@ MAX_ANALYSIS_LOG_CHARS = 8_000
 
 class ThreatAnalysisRequest(BaseModel):
     log: dict[str, Any]
-    payload: str = Field(min_length=1, max_length=4_000)
+    # Kept for older clients: the server derives the payload from `log` itself (it must match the cache key).
+    payload: str | None = Field(default=None, max_length=4_000)
+    auto_block: bool = False
 
     @field_validator("log")
     @classmethod
@@ -534,6 +547,7 @@ def configure_logging() -> None:
 configure_logging()
 soar_registry = SoarBlockRegistry(SOAR_STORE_PATH)
 runtime_config = RuntimeConfigStore(RUNTIME_CONFIG_PATH)
+analysis_jobs = AnalysisJobTracker()
 
 app = FastAPI(title="OmniSync API", version="0.3.0")
 app.add_middleware(
@@ -595,15 +609,132 @@ def get_response_history() -> dict:
     return {"history": soar_registry.history()}
 
 
-@app.post("/api/analyze-threat")
-def analyze_threat_event(request: ThreatAnalysisRequest) -> dict:
+UNEXPECTED_ANALYSIS_MESSAGE = "AI 위협 분석 중 알 수 없는 오류가 발생했습니다."
+PENDING_MESSAGE = "분석 진행 중입니다. 완료되면 결과가 자동으로 표시됩니다."
+QUEUE_FULL_MESSAGE = "AI 분석 대기열이 가득 찼습니다. 잠시 후 다시 시도하세요."
+
+
+def apply_auto_block(log_event: dict[str, Any], reason: str) -> dict:
+    """Run the SOAR block for the event's Source_IP. Never raises: the outcome is reported to the caller."""
     try:
-        return analyze_threat(request.log, request.payload, runtime_config.settings.ai_model)
+        address = ipaddress.ip_address(str(log_event.get("Source_IP", "")))
+        ensure_blockable(address)
+    except ValueError:
+        return {"action": "skipped", "reason": "차단할 수 없는 Source IP입니다."}
+
+    vendor = log_event.get("Vendor")
+    try:
+        record = soar_registry.block(str(address), None, [vendor] if isinstance(vendor, str) and vendor else [])
+    except AlreadyBlockedError as error:
+        return {"action": "already_blocked", "reason": reason, "response_id": error.response_id}
+    except Exception:
+        logger.exception("Auto-block failed for %s", address)
+        return {"action": "failed", "reason": "자동 차단을 실행하지 못했습니다."}
+
+    logger.info("SOAR auto-block %s: %s (%s)", record["response_id"], record["ip"], reason)
+    return {"action": "blocked", "reason": reason, "response_id": record["response_id"]}
+
+
+def completed_analysis_body(
+    payload_hash: str, cached: CachedBriefing, served_from_cache: bool, auto_response: dict | None
+) -> dict:
+    body = {
+        "status": "completed",
+        "payload_hash": payload_hash,
+        "briefing": cached.briefing.model_dump(),
+        "model": cached.model,
+        "cached": served_from_cache,
+    }
+    if auto_response:
+        body["response"] = auto_response
+    return body
+
+
+def pending_analysis_body(payload_hash: str, auto_response: dict | None) -> dict:
+    body = {"status": "pending", "payload_hash": payload_hash, "message": PENDING_MESSAGE}
+    if auto_response:
+        body["response"] = auto_response
+    return body
+
+
+def run_analysis_job(log_event: dict[str, Any], payload_hash: str, model_name: str, fast_path_response: dict | None, auto_block: bool) -> None:
+    """Slow Path worker (FastAPI BackgroundTasks). Everything is caught: a failed job must not hurt the server."""
+    try:
+        record = generate_briefing(log_event, payload_hash, model_name)
+        auto_response = fast_path_response
+        if auto_response is None and auto_block and (reason := decide_auto_block(log_event, record.briefing.risk_level)):
+            auto_response = apply_auto_block(log_event, reason)
+        analysis_jobs.mark_done(payload_hash, auto_response)
+    except BriefingError as error:
+        logger.warning("Background analysis %.12s failed: %s", payload_hash, error.message)
+        analysis_jobs.mark_failed(payload_hash, error.status_code, error.message)
+    except Exception:
+        logger.exception("Background analysis %.12s failed unexpectedly", payload_hash)
+        analysis_jobs.mark_failed(payload_hash, 500, UNEXPECTED_ANALYSIS_MESSAGE)
+
+
+def schedule_slow_path(
+    background_tasks: BackgroundTasks,
+    log_event: dict[str, Any],
+    payload_hash: str,
+    fast_path_response: dict | None,
+    auto_block: bool,
+) -> None:
+    require_gemini_api_key()
+    start_result = analysis_jobs.try_start(payload_hash)
+    if start_result == "full":
+        raise BriefingError(429, QUEUE_FULL_MESSAGE)
+    if start_result == "started":
+        background_tasks.add_task(
+            run_analysis_job, log_event, payload_hash, runtime_config.settings.ai_model, fast_path_response, auto_block
+        )
+
+
+@app.post("/api/analyze-threat")
+def analyze_threat_event(request: ThreatAnalysisRequest, background_tasks: BackgroundTasks, response: Response) -> dict:
+    try:
+        payload_hash = generate_payload_hash(request.log)
+        cached = find_cached_briefing(payload_hash)
+
+        # Fast Path: a cache hit or an obvious target is acted on synchronously, before any AI call.
+        auto_response = None
+        if request.auto_block and (reason := decide_auto_block(request.log, cached.briefing.risk_level if cached else None)):
+            auto_response = apply_auto_block(request.log, reason)
+        if cached:
+            return completed_analysis_body(payload_hash, cached, True, auto_response)
+
+        # Slow Path: answer "in progress" right away; Gemini runs after the response is sent.
+        try:
+            schedule_slow_path(background_tasks, request.log, payload_hash, auto_response, request.auto_block)
+        except BriefingError as error:
+            if auto_response is None:
+                raise
+            return {"status": "analysis_unavailable", "payload_hash": payload_hash, "message": error.message, "response": auto_response}
+        response.status_code = 202
+        return pending_analysis_body(payload_hash, auto_response)
     except BriefingError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from error
+    except HTTPException:
+        raise
     except Exception as error:
-        logger.exception("Threat briefing failed unexpectedly")
-        raise HTTPException(status_code=500, detail="AI 위협 분석 중 알 수 없는 오류가 발생했습니다.") from error
+        logger.exception("Threat analysis request failed unexpectedly")
+        raise HTTPException(status_code=500, detail=UNEXPECTED_ANALYSIS_MESSAGE) from error
+
+
+@app.get("/api/analyze-threat/{payload_hash}")
+def get_threat_analysis(payload_hash: Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")], response: Response) -> dict:
+    job = analysis_jobs.get(payload_hash)
+    if job and job.status == "pending":
+        response.status_code = 202
+        return pending_analysis_body(payload_hash, None)
+    if job and job.status == "failed":
+        raise HTTPException(status_code=job.error_status or 500, detail=job.error_message or UNEXPECTED_ANALYSIS_MESSAGE)
+
+    cached = find_cached_briefing(payload_hash)
+    if cached is None:
+        raise HTTPException(status_code=404, detail="분석 결과를 찾을 수 없습니다. 다시 분석을 요청하세요.")
+    just_generated = job is not None and job.status == "done"
+    return completed_analysis_body(payload_hash, cached, not just_generated, job.response if job else None)
 
 
 @app.get("/api/settings")

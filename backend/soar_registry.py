@@ -33,6 +33,11 @@ def canonical_ip(raw_ip: str) -> str:
     return str(ipaddress.ip_address(raw_ip))
 
 
+def ensure_blockable(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> None:
+    if ip.is_unspecified or ip.is_loopback or ip.is_multicast or ip.is_reserved or ip.is_link_local:
+        raise ValueError("loopback, unspecified, multicast, reserved and link-local addresses cannot be blocked")
+
+
 class ResponseRecord(BaseModel):
     response_id: str = Field(pattern=r"^SOAR-[0-9A-F]{10}$")
     ip: str

@@ -1,8 +1,9 @@
 """Gemini-powered threat briefing for a single normalized log event (google-genai SDK).
 
 Briefings are persisted to backend/ai_cache.json so results analyzed during a rehearsal are served
-instantly after a restart or while offline. The cache key ignores per-run fields (Event_ID, Timestamp),
-so the same scenario line replayed by incident_shipper.py hits the same entry.
+instantly after a restart or while offline. The cache key is the payload hash (payload_hash.py): Vendor,
+Source_IP, Action and the attack-defining Details values. Per-run noise (Event_ID, Timestamp, ports, byte
+counters) is ignored, so the same attack replayed by incident_shipper.py hits the same entry.
 """
 
 import hashlib
@@ -19,6 +20,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from json_store import quarantine, read_versioned_document, write_document_atomic
+from payload_hash import build_payload_signature, extract_suspicious_payload
 
 logger = logging.getLogger("omnisync.briefing")
 
@@ -28,7 +30,6 @@ MAX_ACTIONS = 5
 BRIEFING_CACHE_PATH = Path(__file__).resolve().parent / "ai_cache.json"
 BRIEFING_CACHE_SIZE = 500
 CACHE_FORMAT_VERSION = 1
-VOLATILE_LOG_FIELDS = frozenset({"Event_ID", "Timestamp"})
 
 RISK_LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 
@@ -79,6 +80,9 @@ class CachedBriefing(BaseModel):
     briefing: ThreatBriefing
     model: str = Field(min_length=1, max_length=100)
     created_at: str
+    payload_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    prompt_fingerprint: str | None = None
+    signature: dict[str, str] = Field(default_factory=dict)
 
 
 class BriefingError(Exception):
@@ -126,11 +130,21 @@ class FileBriefingCache:
             quarantine(self._path, "Briefing cache", "has no entries object")
             return entries
 
+        legacy_count = 0
         for key, raw_record in document["entries"].items():
             try:
-                entries[str(key)] = CachedBriefing.model_validate(raw_record)
+                record = CachedBriefing.model_validate(raw_record)
             except ValidationError:
                 logger.warning("Skipping invalid briefing cache entry %.16s", key)
+                continue
+            if record.payload_hash != key:
+                legacy_count += 1
+                continue
+            entries[str(key)] = record
+        if legacy_count:
+            logger.warning(
+                "Dropped %d cache entrie(s) keyed by the old scheme; they are rewritten on the next save", legacy_count
+            )
         while len(entries) > self._max_size:
             entries.popitem(last=False)
         logger.info("Loaded %d cached briefing(s) from %s", len(entries), self._path.name)
@@ -163,14 +177,6 @@ def build_prompt(log_event: dict[str, Any], payload: str) -> str:
         f"<log_event>\n{log_json}\n</log_event>\n\n"
         f"<suspicious_payload>\n{neutralize_evidence_tags(payload)}\n</suspicious_payload>"
     )
-
-
-def briefing_cache_key(model_name: str, log_event: dict[str, Any], payload: str) -> str:
-    stable_fields = {key: value for key, value in log_event.items() if key not in VOLATILE_LOG_FIELDS}
-    canonical = json.dumps(
-        [PROMPT_FINGERPRINT, model_name, stable_fields, payload], ensure_ascii=False, sort_keys=True, default=str
-    )
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 @lru_cache(maxsize=2)
@@ -232,17 +238,34 @@ def request_gemini_briefing(model_name: str, api_key: str, prompt: str) -> Threa
     return briefing
 
 
-def analyze_threat(log_event: dict[str, Any], payload: str, model_name: str) -> dict:
-    cache_key = briefing_cache_key(model_name, log_event, payload)
-    if cached := briefing_cache.get(cache_key):
-        return {"briefing": cached.briefing.model_dump(), "model": cached.model, "cached": True}
+def find_cached_briefing(payload_hash: str) -> CachedBriefing | None:
+    """Cache hit test. A briefing written under an older prompt is stale and counts as a miss."""
+    cached = briefing_cache.get(payload_hash)
+    if cached is None or cached.prompt_fingerprint != PROMPT_FINGERPRINT:
+        return None
+    return cached
 
+
+def require_gemini_api_key() -> str:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise BriefingError(503, "GEMINI_API_KEY가 설정되지 않았습니다. backend/.env를 확인하세요.")
+    return api_key
 
-    briefing = request_gemini_briefing(model_name, api_key, build_prompt(log_event, payload))
-    record = CachedBriefing(briefing=briefing, model=model_name, created_at=datetime.now().astimezone().isoformat(timespec="seconds"))
-    briefing_cache.put(cache_key, record)
-    logger.info("Threat briefing generated with %s (risk=%s)", model_name, briefing.risk_level)
-    return {"briefing": briefing.model_dump(), "model": model_name, "cached": False}
+
+def generate_briefing(log_event: dict[str, Any], payload_hash: str, model_name: str) -> CachedBriefing:
+    """Call Gemini for a cache miss and store the validated result under the payload hash."""
+    api_key = require_gemini_api_key()
+    prompt = build_prompt(log_event, extract_suspicious_payload(log_event))
+    briefing = request_gemini_briefing(model_name, api_key, prompt)
+    record = CachedBriefing(
+        briefing=briefing,
+        model=model_name,
+        created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
+        payload_hash=payload_hash,
+        prompt_fingerprint=PROMPT_FINGERPRINT,
+        signature=build_payload_signature(log_event),
+    )
+    briefing_cache.put(payload_hash, record)
+    logger.info("Threat briefing generated with %s (risk=%s, hash=%.12s)", model_name, briefing.risk_level, payload_hash)
+    return record

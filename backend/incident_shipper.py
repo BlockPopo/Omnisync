@@ -40,7 +40,7 @@ THREAT_PATTERN = re.compile(
     r'\baction="?(?:blocked|dropped|deny)\b|\bStatus="(?:Dropped|Quarantined)"|HTTP/[\d.]+"\s+(?:401|403)\b', re.IGNORECASE
 )
 KEY_VALUE_PATTERN = re.compile(r'(\w+)=(?:"((?:[^"\\]|\\.)*)"|(\S+))')
-APACHE_SUMMARY_PATTERN = re.compile(r'^(?P<ip>\S+) .*?"(?P<request>(?:[^"\\]|\\.)*)" (?P<status>\d{3})(?: \S+ "(?:[^"\\]|\\.)*" "(?P<agent>[^"/ ]*)')
+APACHE_SUMMARY_PATTERN = re.compile(r'^(?P<ip>\S+) .*?"(?P<request>(?:[^"\\]|\\.)*)" (?P<status>\d{3})(?: \S+ "(?:[^"\\]|\\.)*" "(?P<agent>[^"/ ]*))?')
 
 
 class Style:

@@ -36,6 +36,7 @@ export function postBlockIp({ ip, peakCount, vendors }) {
   })
 }
 
+/** Cache hit -> `{ status: 'completed', briefing }`; new log -> `{ status: 'pending', payload_hash }` (HTTP 202). */
 export function postThreatAnalysis({ log, payload }, signal) {
   return requestJson('/api/analyze-threat', {
     method: 'POST',
@@ -43,6 +44,10 @@ export function postThreatAnalysis({ log, payload }, signal) {
     body: JSON.stringify({ log, payload }),
     signal,
   })
+}
+
+export function fetchThreatAnalysis(payloadHash, signal) {
+  return requestJson(`/api/analyze-threat/${encodeURIComponent(payloadHash)}`, { signal })
 }
 
 export async function fetchResponseHistory(signal) {

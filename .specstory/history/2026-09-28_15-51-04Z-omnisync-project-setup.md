@@ -21631,3 +21631,398 @@ SOAR Playbooks에서만 해제할 수 있습니다. 좌측 Blocked 카드 하단
 위협이 수집 창에 남아 있으면 카드는 바로 **Active**로 돌아가고, **방화벽 차단 (Block IP)** 버튼이 다시 생깁니다. 성공하면 `192.168.1.100 차단이 해제되었습니다.` 토스트가 뜹니다. 대시보드 카드는 지금처럼 **이미 차단됨**만 보여 줍니다.
 
 확인에 썼던 `192.168.1.100` 해제는 되돌렸습니다. 저장소에는 다시 `91.240.118.172`, `192.168.1.100` 두 건이 차단된 상태로 있습니다.
+
+---
+
+_**User**_
+
+docs 최종 정리해줘
+
+---
+
+_**Agent (grok-4.7)**_
+
+<think><details><summary>Thought Process</summary>
+문서를 최종 정리하고 있습니다.
+
+최근 변경 사항(로그 현실성, SOAR 해제, 설정, 상세 내용 자르기 등)을 반영하여 기존 문서를 검토하고 업데이트할 예정입니다.
+</details></think>
+
+_**Agent (grok-4.7)**_
+
+문서가 지금 코드와 어디가 어긋나는지부터 보고, 최근 기능 기준으로 맞춰 정리하겠습니다.
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="search" data-tool-name="glob_file_search"><details>
+<summary>Tool use: **glob_file_search** • Searched codebase "" • **1** result in **1** directory</summary>
+
+Directory: **`c:\Omnisync`** (1 file)
+
+| File |
+|------|
+| `../docs/MIDTERM_PRESENTATION_MASTER.md` |
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="search" data-tool-name="glob_file_search"><details>
+<summary>Tool use: **glob_file_search** • Searched codebase "" • **4** results in **1** directory</summary>
+
+Directory: **`c:\Omnisync`** (4 files)
+
+| File |
+|------|
+| `../.specstory/history/2026-09-28_15-51-04Z-omnisync-project-setup.md` |
+| `../frontend/README.md` |
+| `../.specstory\history\2026-09-28_15-51-04Z-omnisync-project-setup.md` |
+| `../docs/MIDTERM_PRESENTATION_MASTER.md` |
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<think><details><summary>Thought Process</summary>
+사용자가 문서 최종 정리를 요청했다.
+
+MIDTERM_PRESENTATIONMASTER.md를 전체적으로 읽어 현재 기능(상세 내용 잘라보기, SOAR 언블록, 설정, 실제 로그 등)을 반영하도록 업데이트할 예정이다. README 파일도 함께 확인할 것이다.
+</details></think>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\frontend\README.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="search" data-tool-name="glob_file_search"><details>
+<summary>Tool use: **glob_file_search** • Searched codebase "" • **1** result in **1** directory</summary>
+
+Directory: **`c:\Omnisync`** (1 file)
+
+| File |
+|------|
+| `../frontend/README.md` |
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<think><details><summary>Thought Process</summary>
+문서를 최종 정리합니다.
+
+주요 가이드에 누락된 내용을 확인했습니다. 설정 페이지와 SOAR Unblock 기능은 문서에 반영되지 않았습니다. 상세 정보는 3개 필드로 축소되어 URI가 미리보기 중 일부에만 노출될 수 있습니다.
+
+SOAR 페이지 차단 카드 버튼 텍스트가 변경되었습니다. '이미 차단됨'에서 '차단 해제'로 바뀌었습니다. 대시보드는 여전히 '이미 차단됨'입니다. 가이드의 2-5절은 이전 버전을 그대로 기술하고 있어 오류입니다.
+
+SOAR 차단 해제 기능을 프레젠테이션 단계에 추가해야 합니다. 차단 해제 버튼을 보고 '차단됨'으로 오인할 수 있습니다.
+
+체크리스트에 있는 설정 페이지도 간단히 언급하면 좋습니다.
+
+로그 상세 정보는 실제보다 더 풍부합니다.
+
+아키텍처 섹션에 DELETE /api/soar/block/{ip}, 런타임 설정, 상세 미리보기 내용이 누락되었습니다.
+
+로드맵 1번 항목은 차단 기록이 JSON 파일임을 기술합니다. 차단 해제 기능이 이미 구현되었으므로 향후 작업으로 오인할 수 있습니다.
+
+start.ps1 메시지가 문서와 일치하는지 확인해야 합니다. UI 문자열을 검증하여 가이드의 정확성을 높입니다.
+
+6:00~7:30 데모 스크립트의 예상 UI를 업데이트합니다. 차단 해제 기능을 10초간 옵셔널로 추가하여 왕복을 보여줍니다. 기존 SOAR 섹션에 통합하거나 타임라인을 늘리지 않습니다.
+
+F5 후 SOAR 차단 카드는 '차단 해제' 버튼과 BLOCKED 뱃지를, 대시보드는 '이미 차단됨'을 표시합니다. 로그 기록에는 RESOLVED 상태가 남습니다.
+
+설정 페이지 설명을 추가합니다. 체크리스트와 트러블슈팅에만 언급되어 있어 프레젠테이션용 설명이 필요합니다. 데모 세그먼트는 추가하지 않습니다.
+
+설정 페이지는 실시간 데모 대상이 아닙니다. 체크리스트만으로 충분합니다.
+
+상세 열 미리보기는 `status_code · method · uri` 순서로 표시됩니다. SQLi URI가 마지막 필드이므로 잘림될 수 있습니다. 긴 URI는 모달에서 확인합니다. 시작 부분이 보이면 시각적으로 찾을 수 있습니다.
+
+구체적인 미리보기 형식을 정리했습니다. Apache는 `status_code · method · uri` 순서로 2줄까지 표시되며, 긴 URI는 `…`로 잘립니다. FortiGate는 `threat_name · severity · action_reason`입니다. Exchange는 `subject · sender · attachment_name`입니다. 로그를 찾을 때는 `uri:` 뒤에 `/index.php`가 보이는 행을 선택하라는 안내 문구를 추가합니다.
+
+1-1 시스템 표에는 runtime_config.json, soar_blocks.json, 차단 해제 API를 추가합니다.
+
+아키텍처 다이어그램에 SOAR와 설정 페이지를 간결하게 포함합니다.
+
+로드맵은 차단·해제 이력을 JSON 파일에 영속 저장 중으로 수정합니다.
+
+start.ps1 메시지가 문서와 맞는지 확인합니다.
+</details></think>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "path": "c:\\Omnisync\\start.ps1",
+  "pattern": "ResetBlocks|alert_threshold|노란|runtime_config|soar_blocks"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "c:\\Omnisync\\start.ps1",
+  "pattern": "ResetBlocks|alert_threshold|노란|runtime_config|soar_blocks",
+  "topFiles": [
+    {
+      "matchCount": 10,
+      "uri": "start.ps1"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 10
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "glob": "*.jsx",
+  "path": "c:\\Omnisync\\frontend\\src",
+  "pattern": "이미 차단됨|차단 해제|적용 중|설정 저장"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "c:\\Omnisync\\frontend\\src",
+  "pattern": "이미 차단됨|차단 해제|적용 중|설정 저장",
+  "topFiles": [
+    {
+      "matchCount": 2,
+      "uri": "frontend/src/components/RuntimeSettingsForm.jsx"
+    },
+    {
+      "matchCount": 4,
+      "uri": "frontend/src/components/ResponseHistoryTable.jsx"
+    },
+    {
+      "matchCount": 6,
+      "uri": "frontend/src/components/CriticalAlertsPanel.jsx"
+    }
+  ],
+  "totalFiles": 3,
+  "totalMatches": 12
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<think><details><summary>Thought Process</summary>
+start.ps1 경고 메시지를 정확히 확인하여 문서와 일치시키고 있습니다.
+</details></think>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\start.ps1</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<think><details><summary>Thought Process</summary>
+프레젠테이션 마스터 가이드를 현재 UI에 맞춰 업데이트할 예정입니다.
+
+docs/ 폴더의 프레젠테이션 마스터 문서를 최종 정리합니다. 1-1 테이블에 런타임 설정과 SOAR 스토어를 추가하고 백엔드 항목에 Details 미리보기 및 언블록 API를 간단히 언급할 예정입니다.
+
+1-2 섹션에 언블록 기능을 추가합니다. 리셋 전에 SOAR에서 직접 해제할 수 있지만, 토크 전 ResetBlocks는 여전히 필수입니다. UNBLOCKED 기록은 히스토리에 남아 있습니다.
+
+체크리스트의 블록된 기록 비우기 항목은 여전히 올바릅니다.
+
+2-2 섹션에서는 대시보드에 Details가 없음을 언급합니다. 위협 로그에는 2줄 미리보기가 표시됩니다.
+
+2-4 섹션에서는 Details 열이 잘려도 해당 행을 찾을 수 있음을 설명합니다.
+
+2-5 섹션에서는 블록 후 버튼 상태를 수정합니다.
+
+F5 설명을 수정합니다. 대시보드에는 여전히 '이미 차단됨'이 표시됩니다.
+
+아키텍처 섹션에 SOAR 블록/언블록 및 설정 엔드포인트를 간단히 추가합니다. 아키텍처가 비대해지지 않도록 조용히만 언급합니다.
+
+로드맵 1번 항목에 블록/언블록 지속성은 이미 구현되어 있음을 명시합니다. 남은 작업은 실제 FortiGate API 연동과 DB 작업입니다.
+
+타임라인에 언블록을 선택적으로 포함할 수 있습니다. 선택적이라면 시계를 변경하지 않고 몇 초를 추가할 수 있습니다.
+
+차단 카드 문구에 대한 트러블슈팅 항목도 추가합니다.
+
+테이블 헤더에 Details 미리보기 형식을 구체화합니다. ①번 항목에 uri:가 `/index.php?id=1'`로 시작함을 명시합니다.
+
+Q&A에 언블록 관련 질문을 추가할지 검토 중입니다.
+
+Q&A에는 언블록 관련 질문을 추가하지 않습니다.
+
+2-5 섹션의 UI 동작을 구체화했습니다. 차단 해제 버튼 클릭 시 카드가 녹색으로 바뀌고 버튼은 '차단 해제'로 전환됩니다. 대시보드에는 여전히 '이미 차단됨'이 표시되며, SOAR에서만 언블록이 가능합니다.
+
+히스토리 행은 RESOLVED 상태로 표시되며 마지막에 언블록 버튼이 붙습니다.
+
+선택적 언블록 데모도 정리했습니다. 차단 해제 후 확인하면 카드가 ACTIVE로 돌아갑니다. 히스토리는 UNBLOCKED 처리되고 소켓 메시지는 sky toast로 전송됩니다.
+
+언블록 데모는 메인 스크립트에 포함하지 않습니다. 종료 멘트가 '이미 차단된 IP라서 새 경고 없이 Blocked'라서, 언블록을 보여주면 이 문장이 깨집니다. 언블록은 선택적 부연설명으로 남기거나, 타임드 스크립트에서는 제외하여 사용자가 놀라지 않도록 합니다.
+
+프레저너가 버튼이 '차단 해제'임을 인지해야 스테이지에서 멈출 위험이 없습니다.
+
+언블록 데모는 스크립트에서 제외하고, '차단 해제 버튼이 있는 이유' 한 문장만 선택적으로 언급합니다. 그러면 종료 멘트의 '차단된 IP라서 새 경고 없이 Blocked'가 그대로 유지됩니다.
+
+F5 설명은 카드 배지는 BLOCKED, 버튼은 차단 해제, 이력은 RESOLVED로 정리합니다. 대시보드에는 여전히 '이미 차단됨'이 표시됩니다.
+
+트러블슈팅 항목에 카드가 처음부터 BLOCKED 상태이면 ResetBlocks를 실행하라는 내용을 추가합니다.
+</details></think>
+
+_**Agent (grok-4.7)**_
+
+발표 가이드가 지금 화면과 어긋난 곳이 있습니다. SOAR는 차단 뒤 버튼이 ‘이미 차단됨’이 아니라 ‘차단 해제’로 바뀌고, Threat Logs의 Details는 두 줄 미리보기입니다. 그 기준으로 가이드를 고치겠습니다.
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<think><details><summary>Thought Process</summary>
+SOAR 타임라인 항목을 업데이트할 예정이다. 설명만 되어 있고 클릭은 안 된 경우를 언급해야 한다.
+
+SOAR와 2-6 장 닫힘 문구가 모순되지 않는지 다시 확인하고 있다. 6장 로드맵 참조는 적절하다. 1-1 표의 마크다운이 깨졌을 수 있어 해당 부분도 검토 중이다.
+</details></think>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<think><details><summary>Thought Process</summary>
+2~6번 줄은 대시보드에서 정규화 화면을 보여준다.
+
+대시보드 카드에 "이미 차단됨"이 표시된다. 이는 "Blocked 상태로만 추적"과 일치한다. 2~5번 줄의 스크립트는 90초에 맞지 않지만 정확하다. 타임라인 6:00~7:30 항목에 버튼이 `차단 해제`로 바뀌는 내용을 추가해야 한다. 2-2 우측 패널은 그대로 유지한다. 문서는 거의 완성되었다.
+</details></think>
+
+_**Agent (grok-4.7)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2** • Edit file: c:\Omnisync\docs\MIDTERM_PRESENTATION_MASTER.md</summary>
+
+</details></tool-use>
+
+_**Agent (grok-4.7)**_
+
+<think><details><summary>Thought Process</summary>
+프레젠테이션 가이드의 최종 정리 내용을 한국어로 요약하겠습니다.
+</details></think>
+
+_**Agent (grok-4.7)**_
+
+`docs/MIDTERM_PRESENTATION_MASTER.md`를 지금 화면 기준으로 맞춰 두었습니다. 10분 진행 순서는 그대로입니다.
+
+단상에서 헷갈리기 쉬운 두 가지만 고쳤습니다.
+
+- **Threat Logs.** Details 열은 핵심 3개 필드만 최대 2줄입니다. 리허설 표와 시연 3단계도 `uri: /index.php?id=1'`처럼 미리보기에 보이는 문자열로 찾아가게 바꿨고, 전체 JSON은 모달의 Raw Log Data에서 본다고 적어 두었습니다.
+- **SOAR.** 차단하면 버튼이 비활성 `이미 차단됨`이 아니라 **`차단 해제 (Unblock)`** 로 바뀝니다. 대시보드에서만 `이미 차단됨`입니다. 종료 멘트와 어긋나지 않도록, 해제 버튼은 설명만 하고 누르지 말라고 적어 두었습니다.
+
+시작 체크리스트의 임계치 경고 문구, `soar_blocks.json`·`runtime_config.json` 위치, 차단·해제 API(409/404)와 로드맵의 “차단은 이미 되고, 남은 일은 장비 연동”도 현재 동작과 같게 정리했습니다.
