@@ -77,9 +77,30 @@ def build_payload_signature(log_event: Any) -> dict[str, str]:
 
 
 def generate_payload_hash(log_event: Any) -> str:
-    """SHA-256 hex digest used as the AI cache key. Never raises, whatever shape the log has."""
+    """SHA-256 hex digest identifying one event's payload. Never raises, whatever shape the log has."""
     canonical = json.dumps(
         {"scheme": HASH_SCHEME_VERSION, "signature": build_payload_signature(log_event)},
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def generate_analysis_key(payload_hash: str, timeline: list[dict]) -> str:
+    """Cache/job key of a correlated analysis: the trigger's payload hash plus *what* happened around it.
+
+    Only the distinct event signatures of the timeline count, never timestamps or repeat counts, so replaying the
+    same incident hits the cache while a new stage (another vendor, a new URI) forces a fresh analysis.
+    """
+    distinct_signatures = sorted(
+        {
+            json.dumps(build_payload_signature(event), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            for event in timeline
+        }
+    )
+    canonical = json.dumps(
+        {"scheme": HASH_SCHEME_VERSION, "payload": payload_hash, "timeline": distinct_signatures},
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),

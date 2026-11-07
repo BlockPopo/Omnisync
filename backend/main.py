@@ -11,8 +11,8 @@ Endpoints:
     POST   http://127.0.0.1:8000/api/response/block-ip   -> SOAR response: block an alert IP once (409 if already blocked)
     DELETE http://127.0.0.1:8000/api/soar/block/{ip}   -> remove that IP from the block list (404 if it is not blocked)
     GET    http://127.0.0.1:8000/api/response/history  -> SOAR response history (newest first)
-    POST http://127.0.0.1:8000/api/analyze-threat      -> two-track AI briefing: cache hit -> 200 now, miss -> 202 + background Gemini
-    GET  http://127.0.0.1:8000/api/analyze-threat/{h}  -> poll a background analysis by payload hash (200 done / 202 pending)
+    POST http://127.0.0.1:8000/api/analyze-threat      -> two-track correlated (kill-chain) AI briefing: cache hit -> 200 now, miss -> 202 + background Gemini
+    GET  http://127.0.0.1:8000/api/analyze-threat/{h}  -> poll a background analysis by its analysis key (200 done / 202 pending)
     GET  http://127.0.0.1:8000/api/settings            -> runtime settings + selectable options
     PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json and apply immediately
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
@@ -52,7 +52,8 @@ except ImportError:
 
 from analysis_jobs import AnalysisJobTracker  # noqa: E402
 from auto_response import decide_auto_block  # noqa: E402
-from payload_hash import generate_payload_hash  # noqa: E402
+from log_collector import DEFAULT_WINDOW_MINUTES, collect_correlated_events, include_trigger_event  # noqa: E402
+from payload_hash import generate_analysis_key, generate_payload_hash  # noqa: E402
 from runtime_config import RUNTIME_CONFIG_PATH, RuntimeConfigStore, RuntimeSettings  # noqa: E402
 from soar_registry import (  # noqa: E402
     BLOCK_POLICY,
@@ -432,6 +433,28 @@ class LogParser:
 
 
 
+def get_correlated_logs_by_ip(ip: str, window_minutes: int = DEFAULT_WINDOW_MINUTES) -> list[dict]:
+    """Chronological timeline of every vendor's events from `ip` within `window_minutes` of its latest event.
+
+    Reads the same recent-log window as /api/logs. Never raises: an unreadable or empty log yields [].
+    """
+    try:
+        return collect_correlated_events(LogParser(RAW_LOG_PATH).parse_recent(), ip, window_minutes)
+    except Exception:
+        logger.exception("Correlated log collection failed for %s", ip)
+        return []
+
+
+def collect_analysis_timeline(log_event: dict[str, Any]) -> list[dict]:
+    """Timeline that contains the triggering event itself, even if it already left the recent-log window."""
+    timeline = get_correlated_logs_by_ip(str(log_event.get("Source_IP", "")))
+    try:
+        return include_trigger_event(timeline, log_event)
+    except Exception:
+        logger.exception("Could not merge the triggering event into its timeline")
+        return timeline
+
+
 def compute_metrics(events: list[dict], excluded_alert_ips: frozenset[str], alert_threshold: int) -> dict:
     blocked_events = [event for event in events if event.get("Action") in BLOCKED_ACTIONS]
     blocked_count_by_ip = Counter(
@@ -642,6 +665,7 @@ def completed_analysis_body(
         "status": "completed",
         "payload_hash": payload_hash,
         "briefing": cached.briefing.model_dump(),
+        "context": cached.context.model_dump() if cached.context else None,
         "model": cached.model,
         "cached": served_from_cache,
     }
@@ -657,10 +681,17 @@ def pending_analysis_body(payload_hash: str, auto_response: dict | None) -> dict
     return body
 
 
-def run_analysis_job(log_event: dict[str, Any], payload_hash: str, model_name: str, fast_path_response: dict | None, auto_block: bool) -> None:
+def run_analysis_job(
+    log_event: dict[str, Any],
+    payload_hash: str,
+    model_name: str,
+    fast_path_response: dict | None,
+    auto_block: bool,
+    timeline: list[dict],
+) -> None:
     """Slow Path worker (FastAPI BackgroundTasks). Everything is caught: a failed job must not hurt the server."""
     try:
-        record = generate_briefing(log_event, payload_hash, model_name)
+        record = generate_briefing(log_event, payload_hash, model_name, timeline)
         auto_response = fast_path_response
         if auto_response is None and auto_block and (reason := decide_auto_block(log_event, record.briefing.risk_level)):
             auto_response = apply_auto_block(log_event, reason)
@@ -679,6 +710,7 @@ def schedule_slow_path(
     payload_hash: str,
     fast_path_response: dict | None,
     auto_block: bool,
+    timeline: list[dict],
 ) -> None:
     require_gemini_api_key()
     start_result = analysis_jobs.try_start(payload_hash)
@@ -686,14 +718,23 @@ def schedule_slow_path(
         raise BriefingError(429, QUEUE_FULL_MESSAGE)
     if start_result == "started":
         background_tasks.add_task(
-            run_analysis_job, log_event, payload_hash, runtime_config.settings.ai_model, fast_path_response, auto_block
+            run_analysis_job,
+            log_event,
+            payload_hash,
+            runtime_config.settings.ai_model,
+            fast_path_response,
+            auto_block,
+            timeline,
         )
 
 
 @app.post("/api/analyze-threat")
 def analyze_threat_event(request: ThreatAnalysisRequest, background_tasks: BackgroundTasks, response: Response) -> dict:
     try:
-        payload_hash = generate_payload_hash(request.log)
+        # The analysis key covers the trigger's payload *and* the attacker's multi-vendor timeline: a new stage of
+        # the same attack is a cache miss, while a replay of the same incident is a hit.
+        timeline = collect_analysis_timeline(request.log)
+        payload_hash = generate_analysis_key(generate_payload_hash(request.log), timeline)
         cached = find_cached_briefing(payload_hash)
 
         # Fast Path: a cache hit or an obvious target is acted on synchronously, before any AI call.
@@ -705,7 +746,7 @@ def analyze_threat_event(request: ThreatAnalysisRequest, background_tasks: Backg
 
         # Slow Path: answer "in progress" right away; Gemini runs after the response is sent.
         try:
-            schedule_slow_path(background_tasks, request.log, payload_hash, auto_response, request.auto_block)
+            schedule_slow_path(background_tasks, request.log, payload_hash, auto_response, request.auto_block, timeline)
         except BriefingError as error:
             if auto_response is None:
                 raise

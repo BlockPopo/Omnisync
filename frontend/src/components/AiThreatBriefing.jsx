@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchThreatAnalysis, postThreatAnalysis } from '../api/omnisyncApi.js'
+import { isValidBriefing } from '../utils/briefing.js'
+import BriefingReport from './ThreatBriefingReport.jsx'
 
-const RISK_STYLES = {
-  CRITICAL: { label: '치명적', tone: 'bg-rose-500/15 text-rose-300 ring-rose-500/40' },
-  HIGH: { label: '높음', tone: 'bg-orange-500/15 text-orange-300 ring-orange-500/40' },
-  MEDIUM: { label: '보통', tone: 'bg-amber-500/15 text-amber-300 ring-amber-500/40' },
-  LOW: { label: '낮음', tone: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/40' },
-}
 const INVALID_RESPONSE_MESSAGE = 'AI 분석 결과 형식이 올바르지 않습니다.'
 const STILL_PENDING_MESSAGE = 'AI 분석이 지연되고 있습니다. 잠시 후 다시 시도하세요.'
 const PENDING_STATUS = 'pending'
@@ -48,15 +44,6 @@ async function waitForBriefing(payloadHash, signal) {
   throw new Error(STILL_PENDING_MESSAGE)
 }
 
-function isValidBriefing(briefing) {
-  return (
-    typeof briefing?.intent === 'string' &&
-    typeof briefing.risk_summary === 'string' &&
-    briefing.risk_level in RISK_STYLES &&
-    Array.isArray(briefing.immediate_actions)
-  )
-}
-
 function useThreatBriefing(log, payload) {
   const [state, setState] = useState({ status: 'idle' })
   const controllerRef = useRef(null)
@@ -75,7 +62,13 @@ function useThreatBriefing(log, payload) {
         result = await waitForBriefing(result.payload_hash, controller.signal)
       }
       if (!isValidBriefing(result?.briefing)) throw new Error(INVALID_RESPONSE_MESSAGE)
-      setState({ status: 'success', briefing: result.briefing, model: result.model, cached: Boolean(result.cached) })
+      setState({
+        status: 'success',
+        briefing: result.briefing,
+        context: result.context ?? null,
+        model: result.model,
+        cached: Boolean(result.cached),
+      })
     } catch (error) {
       if (error.name !== 'AbortError') setState({ status: 'error', message: error.message })
     }
@@ -133,56 +126,6 @@ function BriefingSkeleton() {
   )
 }
 
-function BriefingField({ title, children }) {
-  return (
-    <div className="space-y-1.5">
-      <h4 className="text-[11px] font-semibold uppercase tracking-wider text-violet-300/80">{title}</h4>
-      {children}
-    </div>
-  )
-}
-
-function BriefingCard({ briefing, model, cached }) {
-  const risk = RISK_STYLES[briefing.risk_level]
-  return (
-    <article className="animate-fade-in space-y-4 rounded-lg border border-violet-500/40 bg-gradient-to-br from-violet-950/50 via-slate-950 to-slate-950 p-4 shadow-lg shadow-violet-950/40">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-violet-200">✨ AI 위협 분석 요약</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`rounded-md px-2 py-0.5 text-xs font-bold ring-1 ring-inset ${risk.tone}`}>
-            위험도 {risk.label} · {briefing.risk_level}
-          </span>
-          <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-400">{model}</span>
-          {cached && <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-500">캐시됨</span>}
-        </div>
-      </header>
-
-      <BriefingField title="공격 의도 (Intent)">
-        <p className="break-words text-sm leading-relaxed text-slate-200">{briefing.intent}</p>
-      </BriefingField>
-      <BriefingField title="위험성 (Risk)">
-        <p className="break-words text-sm leading-relaxed text-slate-200">{briefing.risk_summary}</p>
-      </BriefingField>
-      <BriefingField title="즉각 조치 방안 (Actions)">
-        <ol className="space-y-1.5">
-          {briefing.immediate_actions.map((action, index) => (
-            <li key={index} className="flex gap-2 text-sm leading-relaxed text-slate-200">
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 font-mono text-[11px] font-semibold text-cyan-300">
-                {index + 1}
-              </span>
-              <span className="min-w-0 break-words">{action}</span>
-            </li>
-          ))}
-        </ol>
-      </BriefingField>
-
-      <p className="border-t border-slate-800 pt-3 text-[11px] text-slate-500">
-        AI가 생성한 참고용 분석입니다. 최종 대응 판단은 관제 분석가가 수행하세요.
-      </p>
-    </article>
-  )
-}
-
 function BriefingError({ message, onRetry }) {
   return (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-500/40 bg-rose-950/30 px-4 py-3">
@@ -216,7 +159,7 @@ function AiThreatBriefing({ log, payload }) {
           <h3 id="ai-briefing-title" className="text-xs font-semibold uppercase tracking-wider text-slate-300">
             AI Threat Briefing (AI 위협 분석)
           </h3>
-          <p className="mt-0.5 text-[11px] text-slate-500">로그 원문과 페이로드를 Gemini에 전달해 의도·위험성·조치 방안을 요약합니다.</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">같은 IP의 전 벤더 로그 이력을 Gemini에 함께 전달해 킬체인 연관 분석과 근본 조치 가이드를 제공합니다.</p>
         </div>
         <AnalyzeButton
           isLoading={state.status === 'loading'}
@@ -228,7 +171,12 @@ function AiThreatBriefing({ log, payload }) {
       <div ref={resultRef} aria-live="polite">
         {state.status === 'loading' && <BriefingSkeleton />}
         {state.status === 'error' && <BriefingError message={state.message} onRetry={requestBriefing} />}
-        {state.status === 'success' && <BriefingCard briefing={state.briefing} model={state.model} cached={state.cached} />}
+        {state.status === 'success' && <BriefingReport
+            briefing={state.briefing}
+            context={state.context}
+            model={state.model}
+            cached={state.cached}
+          />}
       </div>
     </section>
   )
