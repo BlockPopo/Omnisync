@@ -10,7 +10,6 @@ so the briefing pipeline never knows which engine it is talking to.
 """
 
 import logging
-import os
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -21,7 +20,7 @@ import httpx
 
 from masking_utils import mask_sensitive_data
 from ollama_models import env_default_ollama_model, ollama_base_url
-from runtime_config import RuntimeSettings
+from runtime_config import RuntimeSettings, resolve_gemini_api_key
 from threat_briefing import RESPONSE_SCHEMA, SYSTEM_INSTRUCTION, BriefingError, ThreatBriefing, parse_briefing
 
 logger = logging.getLogger("omnisync.llm")
@@ -43,6 +42,8 @@ OLLAMA_GENERATION_OPTIONS = {
 }
 
 LOCAL_LLM_CONNECTION_MESSAGE = "로컬 LLM 연결 실패"
+GEMINI_KEY_MISSING_MESSAGE = "Gemini API 키가 설정되지 않았습니다. Settings 페이지에서 키를 입력하거나 backend/.env에 GEMINI_API_KEY를 설정하세요."
+GEMINI_KEY_REJECTED_MESSAGE = "Gemini API 키가 유효하지 않거나 권한이 없습니다. Settings 페이지에서 키를 확인하세요."
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,7 @@ def api_error_to_briefing_error(error: Exception, model_name: str) -> BriefingEr
     if code == 429:
         return BriefingError(429, "Gemini API 호출 한도를 초과했습니다. 잠시 후 다시 시도하세요.")
     if code in (401, 403) or (code == 400 and "api key" in message.lower()):
-        return BriefingError(502, "Gemini API 키가 유효하지 않거나 권한이 없습니다.")
+        return BriefingError(502, GEMINI_KEY_REJECTED_MESSAGE)
     if code == 404:
         return BriefingError(502, f"Gemini 모델 '{model_name}'을(를) 사용할 수 없습니다. Settings에서 다른 AI 모델을 선택하세요.")
     if isinstance(code, int) and code >= 500:
@@ -116,8 +117,9 @@ class GeminiProvider(BaseLLMProvider):
     provider_id = "gemini"
     masks_outbound_data = True
 
-    def __init__(self, model_name: str):
+    def __init__(self, model_name: str, runtime_api_key: str = ""):
         self._model_name = model_name
+        self._runtime_api_key = runtime_api_key
 
     @property
     def model_label(self) -> str:
@@ -126,12 +128,12 @@ class GeminiProvider(BaseLLMProvider):
     def ensure_ready(self) -> None:
         self._api_key()
 
-    @staticmethod
-    def _api_key() -> str:
-        api_key = os.getenv("GEMINI_API_KEY", "").strip()
-        if not api_key:
-            raise BriefingError(503, "GEMINI_API_KEY가 설정되지 않았습니다. backend/.env를 확인하세요.")
-        return api_key
+    def _api_key(self) -> str:
+        """The key saved in Settings (runtime_config.json) takes priority over the GEMINI_API_KEY environment variable."""
+        resolved = resolve_gemini_api_key(self._runtime_api_key)
+        if not resolved.value:
+            raise BriefingError(503, GEMINI_KEY_MISSING_MESSAGE)
+        return resolved.value
 
     def _complete(self, prompt: str) -> str:
         client = gemini_client(self._api_key())
@@ -215,7 +217,7 @@ class OllamaProvider(BaseLLMProvider):
 
 
 PROVIDER_FACTORIES: dict[str, Callable[[RuntimeSettings], BaseLLMProvider]] = {
-    GeminiProvider.provider_id: lambda settings: GeminiProvider(settings.ai_model),
+    GeminiProvider.provider_id: lambda settings: GeminiProvider(settings.ai_model, settings.gemini_api_key),
     OllamaProvider.provider_id: lambda settings: OllamaProvider(model_name=settings.ollama_model),
 }
 

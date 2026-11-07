@@ -1,4 +1,6 @@
 import { useOllamaModel } from '../hooks/useOllamaModel.js'
+import { isValidGeminiApiKey } from '../utils/geminiApiKey.js'
+import GeminiApiKeyPanel from './GeminiApiKeyPanel.jsx'
 import OllamaModelPanel from './OllamaModelPanel.jsx'
 
 const RADIO_CARD_BASE =
@@ -208,7 +210,7 @@ function RuntimeSettingsForm({ settings }) {
   const isGeminiEngine = draft.aiProvider === 'gemini'
   const isOllamaEngine = draft.aiProvider === 'ollama'
   const ollama = useOllamaModel({ model: draft.ollamaModel, enabled: isOllamaEngine })
-  const canSave = !isOllamaEngine || ollama.isValid
+  const canSave = (!isOllamaEngine || ollama.isValid) && isValidGeminiApiKey(draft.geminiApiKey)
   const handleSubmit = (event) => {
     event.preventDefault()
     save()
@@ -241,6 +243,20 @@ function RuntimeSettingsForm({ settings }) {
           disabled={saveState.isSaving}
         />
       </SettingField>
+      {isGeminiEngine && (
+        <SettingField
+          title="Gemini API Key"
+          description="클라우드 엔진이 사용할 Google Gemini API 키입니다. 여기서 저장한 키는 backend/.env의 GEMINI_API_KEY보다 우선하며, 서버를 재시작하지 않고 다음 분석부터 적용됩니다."
+        >
+          <GeminiApiKeyPanel
+            value={draft.geminiApiKey ?? ''}
+            isMarkedForRemoval={Boolean(draft.clearGeminiApiKey)}
+            keyStatus={remote.geminiKey}
+            onChange={updateDraft}
+            disabled={saveState.isSaving}
+          />
+        </SettingField>
+      )}
       {isOllamaEngine && (
         <SettingField
           title="로컬 모델 (Ollama Model)"

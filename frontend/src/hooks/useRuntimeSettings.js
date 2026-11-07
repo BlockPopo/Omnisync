@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchRuntimeSettings, putRuntimeSettings } from '../api/omnisyncApi.js'
 
+const NO_GEMINI_KEY = { source: 'none', hint: null, envFallback: false }
+
+function toGeminiKeyStatus(keyInfo) {
+  if (!keyInfo) return NO_GEMINI_KEY
+  return { source: keyInfo.source ?? 'none', hint: keyInfo.hint ?? null, envFallback: Boolean(keyInfo.env_fallback) }
+}
+
 function toClientSettings(payload) {
   const settings = payload?.settings ?? {}
   const options = payload?.options ?? {}
@@ -10,7 +17,11 @@ function toClientSettings(payload) {
       aiModel: settings.ai_model,
       aiProvider: settings.ai_provider,
       ollamaModel: settings.ollama_model,
+      // The server never returns the key: these two only carry what the user types in this session.
+      geminiApiKey: '',
+      clearGeminiApiKey: false,
     },
+    geminiKey: toGeminiKeyStatus(payload?.gemini_api_key),
     options: {
       thresholds: Array.isArray(options.alert_thresholds) ? options.alert_thresholds : [],
       models: Array.isArray(options.ai_models) ? options.ai_models : [],
@@ -26,7 +37,9 @@ function isSameSettings(a, b) {
     a?.alertThreshold === b?.alertThreshold &&
     a?.aiModel === b?.aiModel &&
     a?.aiProvider === b?.aiProvider &&
-    a?.ollamaModel?.trim() === b?.ollamaModel?.trim()
+    a?.ollamaModel?.trim() === b?.ollamaModel?.trim() &&
+    (a?.geminiApiKey ?? '').trim() === (b?.geminiApiKey ?? '').trim() &&
+    Boolean(a?.clearGeminiApiKey) === Boolean(b?.clearGeminiApiKey)
   )
 }
 
@@ -78,7 +91,7 @@ export function useRuntimeSettings({ onSaved } = {}) {
       setRemote(next)
       setDraft(next.saved)
       setSaveState({ isSaving: false, error: null })
-      onSaved?.(next.saved)
+      onSaved?.(next.saved, { apiKeyChanged: Boolean(draft.geminiApiKey?.trim()) || draft.clearGeminiApiKey })
     } catch (error) {
       setSaveState({ isSaving: false, error: error.message })
     }

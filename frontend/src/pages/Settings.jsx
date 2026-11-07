@@ -65,9 +65,10 @@ function Settings() {
   const windowLineLimit = metrics?.window_line_limit
 
   const announceSaved = useCallback(
-    (saved) => {
+    (saved, { apiKeyChanged = false } = {}) => {
       const engine = saved.aiProvider === 'ollama' ? `로컬 Ollama ${saved.ollamaModel}` : `Gemini ${saved.aiModel} (마스킹)`
-      notify({ variant: 'settingsSaved', summary: `임계치 ${saved.alertThreshold}회 · AI 엔진 ${engine}` })
+      const keyNote = apiKeyChanged ? ' · API 키 갱신됨' : ''
+      notify({ variant: 'settingsSaved', summary: `임계치 ${saved.alertThreshold}회 · AI 엔진 ${engine}${keyNote}` })
     },
     [notify],
   )

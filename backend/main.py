@@ -13,15 +13,15 @@ Endpoints:
     GET    http://127.0.0.1:8000/api/response/history  -> SOAR response history (newest first)
     POST http://127.0.0.1:8000/api/analyze-threat      -> two-track correlated (kill-chain) AI briefing: cache hit -> 200 now, miss -> 202 + background Gemini
     GET  http://127.0.0.1:8000/api/analyze-threat/{h}  -> poll a background analysis by its analysis key (200 done / 202 pending)
-    GET  http://127.0.0.1:8000/api/settings            -> runtime settings + selectable options
-    PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json (thresholds, Gemini model, AI engine, Ollama model) and apply immediately
+    GET  http://127.0.0.1:8000/api/settings            -> runtime settings + selectable options + which Gemini key is in use (source/hint only, never the key)
+    PUT  http://127.0.0.1:8000/api/settings            -> persist to runtime_config.json (thresholds, Gemini model/API key, AI engine, Ollama model) and apply immediately
     GET  http://127.0.0.1:8000/api/ollama/tags         -> installed Ollama models, whether the chosen one is installed, and its download progress (503 if Ollama is not running)
     POST http://127.0.0.1:8000/api/ollama/pull         -> start downloading a missing Ollama model in the background (202; progress is read via /api/ollama/tags)
     GET  http://127.0.0.1:8000/docs                    -> Swagger UI
 
 Environment (backend/.env is loaded automatically, see .env.example):
     OMNISYNC_ALLOWED_ORIGINS   comma-separated CORS origins (default: Vite dev server on :5173)
-    GEMINI_API_KEY             Google Gemini API key for /api/analyze-threat (cloud engine, masked data only)
+    GEMINI_API_KEY             Google Gemini API key for /api/analyze-threat (cloud engine, masked data only); a key saved in Settings takes priority
     GEMINI_MODEL               initial Gemini model until one is saved from Settings (default: gemini-3.5-flash-lite)
     OLLAMA_BASE_URL            on-premise Ollama endpoint (default: http://localhost:11434)
     OLLAMA_MODEL               initial Ollama model until one is saved from Settings (default: llama3.1)
@@ -70,7 +70,7 @@ from ollama_models import (  # noqa: E402
     run_pull,
 )
 from payload_hash import generate_analysis_key, generate_payload_hash  # noqa: E402
-from runtime_config import RUNTIME_CONFIG_PATH, RuntimeConfigStore, RuntimeSettings  # noqa: E402
+from runtime_config import RUNTIME_CONFIG_PATH, RuntimeConfigStore, RuntimeSettingsUpdate  # noqa: E402
 from soar_registry import (  # noqa: E402
     BLOCK_POLICY,
     SOAR_STORE_PATH,
@@ -823,9 +823,9 @@ def get_runtime_settings() -> dict:
 
 
 @app.put("/api/settings")
-def update_runtime_settings(new_settings: RuntimeSettings) -> dict:
+def update_runtime_settings(change: RuntimeSettingsUpdate) -> dict:
     try:
-        return with_local_llm_info(runtime_config.update(new_settings))
+        return with_local_llm_info(runtime_config.update(change))
     except OSError as error:
         logger.error("Could not persist runtime config: %s", error)
         raise HTTPException(status_code=500, detail="설정 파일을 저장하지 못해 변경을 적용하지 않았습니다.") from error

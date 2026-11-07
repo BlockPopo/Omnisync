@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 logger = logging.getLogger("omnisync.store")
 
 REPLACE_ATTEMPTS = 5
+ICACLS_TIMEOUT_SECONDS = 10
 
 
 def read_versioned_document(path: Path, version: int, label: str) -> dict | None:
@@ -37,10 +39,39 @@ def quarantine(path: Path, label: str, reason: str) -> None:
         logger.warning("%s %s and could not be moved aside: %s", label, reason, error)
 
 
-def write_document_atomic(path: Path, document: dict) -> None:
-    """Write via a temp file + os.replace so a crash never leaves a half-written file. Raises OSError."""
+def restrict_to_owner(path: Path) -> None:
+    """Best effort: only the current user may access `path`. 0600 on POSIX, an owner-only ACL on Windows."""
+    if os.name != "nt":
+        os.chmod(path, 0o600)
+        return
+    user = os.environ.get("USERNAME")
+    if not user:
+        logger.warning("Could not restrict %s to its owner: USERNAME is not set", path.name)
+        return
+    try:
+        result = subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:(F)"],
+            capture_output=True,
+            timeout=ICACLS_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        logger.warning("Could not restrict %s to its owner: %s", path.name, error)
+        return
+    if result.returncode != 0:
+        logger.warning("Could not restrict %s to its owner (icacls exit code %d)", path.name, result.returncode)
+
+
+def write_document_atomic(path: Path, document: dict, private: bool = False) -> None:
+    """Write via a temp file + os.replace so a crash never leaves a half-written file. Raises OSError.
+
+    `private` limits the file to its owner before the content is written, for files that hold secrets.
+    """
     temp_path = path.with_name(f"{path.name}.tmp")
     try:
+        if private:
+            temp_path.touch()
+            restrict_to_owner(temp_path)
         temp_path.write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
         for attempt in range(1, REPLACE_ATTEMPTS + 1):
             try:

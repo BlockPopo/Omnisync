@@ -2,15 +2,21 @@
 
 Values are validated against allow-lists, written atomically, and only then applied in memory,
 so the running server and the file on disk never disagree.
+
+The Gemini API key is the one secret in here. It is write-only for clients: it is excluded from every
+serialization (API responses, logs) and is only ever written to the owner-only config file. Clients learn
+only *which* key is in use (`describe()["gemini_api_key"]`), never its value.
 """
 
 import logging
 import os
+import re
 import threading
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from json_store import quarantine, read_versioned_document, write_document_atomic
 from ollama_models import env_default_ollama_model, is_valid_model_name
@@ -45,16 +51,49 @@ AI_PROVIDER_OPTIONS = {
 DEFAULT_AI_PROVIDER = "gemini"
 
 
+GEMINI_API_KEY_PATTERN = re.compile(r"[\x21-\x7E]{16,512}")
+GEMINI_API_KEY_ENV = "GEMINI_API_KEY"
+KEY_HINT_VISIBLE_CHARACTERS = 4
+
+
 def env_default_ai_model() -> str:
     env_model = os.getenv("GEMINI_MODEL", "").strip()
     return env_model if env_model in AI_MODEL_OPTIONS else DEFAULT_AI_MODEL
 
 
+@dataclass(frozen=True)
+class ResolvedGeminiKey:
+    value: str = field(default="", repr=False)
+    source: str = "none"
+
+
+def resolve_gemini_api_key(runtime_key: str) -> ResolvedGeminiKey:
+    """The key saved in Settings always wins; the GEMINI_API_KEY environment variable is the fallback."""
+    if runtime_key.strip():
+        return ResolvedGeminiKey(runtime_key.strip(), "runtime")
+    env_key = os.getenv(GEMINI_API_KEY_ENV, "").strip()
+    return ResolvedGeminiKey(env_key, "env") if env_key else ResolvedGeminiKey()
+
+
 class RuntimeSettings(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True)
+
     alert_threshold: int = Field(default=DEFAULT_ALERT_THRESHOLD)
     ai_model: str = Field(default_factory=env_default_ai_model)
     ai_provider: str = Field(default=DEFAULT_AI_PROVIDER)
     ollama_model: str = Field(default_factory=env_default_ollama_model)
+    # Secret: never serialized by model_dump()/JSON, so it cannot leak into responses or logs by accident.
+    gemini_api_key: str = Field(default="", exclude=True, repr=False)
+
+    @field_validator("gemini_api_key")
+    @classmethod
+    def gemini_key_looks_valid(cls, api_key: str | None) -> str | None:
+        if api_key is None:
+            return None
+        cleaned = api_key.strip()
+        if cleaned and not GEMINI_API_KEY_PATTERN.fullmatch(cleaned):
+            raise ValueError("Gemini API 키 형식이 올바르지 않습니다 (공백 없는 영문·숫자·기호 16자 이상).")
+        return cleaned
 
     @field_validator("alert_threshold")
     @classmethod
@@ -86,6 +125,40 @@ class RuntimeSettings(BaseModel):
         return cleaned
 
 
+class RuntimeSettingsUpdate(RuntimeSettings):
+    """PUT body. The key is optional so saving other settings never wipes or re-sends it:
+    omitted/blank keeps the stored key, a value replaces it, `clear_gemini_api_key` removes it (back to .env)."""
+
+    gemini_api_key: str | None = Field(default=None, exclude=True, repr=False)
+    clear_gemini_api_key: bool = False
+
+
+def stored_settings(settings: RuntimeSettings) -> dict:
+    """The on-disk form: the normal fields plus the secret (only when one is set)."""
+    document = settings.model_dump()
+    if settings.gemini_api_key:
+        document["gemini_api_key"] = settings.gemini_api_key
+    return document
+
+
+def describe_gemini_key(runtime_key: str) -> dict:
+    """What clients may know about the key in use: where it comes from, the last characters of a saved key,
+    and whether the .env key would take over if the saved one were removed."""
+    resolved = resolve_gemini_api_key(runtime_key)
+    hint = f"••••{resolved.value[-KEY_HINT_VISIBLE_CHARACTERS:]}" if resolved.source == "runtime" else None
+    return {
+        "source": resolved.source,
+        "hint": hint,
+        "env_fallback": bool(os.getenv(GEMINI_API_KEY_ENV, "").strip()),
+    }
+
+
+def describe_key_change(previous_key: str, new_key: str) -> str:
+    if previous_key == new_key:
+        return "unchanged"
+    return "cleared" if not new_key else "updated"
+
+
 def settings_options() -> dict:
     return {
         "alert_thresholds": list(ALERT_THRESHOLD_OPTIONS),
@@ -106,20 +179,39 @@ class RuntimeConfigStore:
 
     def describe(self) -> dict:
         with self._lock:
-            return {"settings": self._settings.model_dump(), "updated_at": self._updated_at, "options": settings_options()}
+            return {
+                "settings": self._settings.model_dump(),
+                "updated_at": self._updated_at,
+                "options": settings_options(),
+                "gemini_api_key": describe_gemini_key(self._settings.gemini_api_key),
+            }
 
-    def update(self, new_settings: RuntimeSettings) -> dict:
+    def update(self, change: RuntimeSettingsUpdate) -> dict:
         """Persist first, then apply; raises OSError if the file cannot be written."""
         with self._lock:
+            previous = self._settings
+            api_key = self._next_api_key(change, previous.gemini_api_key)
+            new_settings = RuntimeSettings.model_validate({**change.model_dump(), "gemini_api_key": api_key})
             updated_at = datetime.now().astimezone().isoformat(timespec="seconds")
             write_document_atomic(
                 self._path,
-                {"version": CONFIG_FORMAT_VERSION, "updated_at": updated_at, "settings": new_settings.model_dump()},
+                {"version": CONFIG_FORMAT_VERSION, "updated_at": updated_at, "settings": stored_settings(new_settings)},
+                private=True,
             )
-            previous = self._settings
             self._settings, self._updated_at = new_settings, updated_at
-        logger.info("Runtime config updated: %s -> %s", previous.model_dump(), new_settings.model_dump())
+        logger.info(
+            "Runtime config updated: %s -> %s (Gemini API key: %s)",
+            previous.model_dump(),
+            new_settings.model_dump(),
+            describe_key_change(previous.gemini_api_key, api_key),
+        )
         return self.describe()
+
+    @staticmethod
+    def _next_api_key(change: RuntimeSettingsUpdate, current_key: str) -> str:
+        if change.gemini_api_key:
+            return change.gemini_api_key
+        return "" if change.clear_gemini_api_key else current_key
 
     def _load(self) -> tuple[RuntimeSettings, str | None]:
         document = read_versioned_document(self._path, CONFIG_FORMAT_VERSION, CONFIG_LABEL)

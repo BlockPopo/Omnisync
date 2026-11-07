@@ -532,6 +532,105 @@
         "first_seen": "2026-11-08T02:36:13+09:00",
         "last_seen": "2026-11-08T02:38:01+09:00"
       }
+    },
+    "4350757eb01fe31ff13b74ee294717901e00357944ee86e99c874c449974fb15": {
+      "briefing": {
+        "intent": "외부 공격자(IP: 185.220.101.45)가 FortiGate 방화벽과 Apache 웹 서버를 대상으로 SQL Injection(T1190), Log4j RCE(T1190), 경로 탐색(T0833), WordPress 인증 무차별 대입(T1110) 등 다수의 웹 공격 기법을 시도함.",
+        "risk_level": "HIGH",
+        "risk_summary": "공격자가 다양한 고위험 웹 취약점 및 공격 기법(SQL Injection, RCE, 경로 탐색, Brute Force)을 집중적으로 시도하였으나, FortiGate IPS와 Apache 서버에서 모두 차단(dropped/blocked) 및 403/401 응답 처리되어 현재까지 침해 성공 징후는 없음.",
+        "immediate_actions": [
+          "공격자 IP 185.220.101.45를 방화벽 및 WAF 차단 목록에 즉시 등록하십시오.",
+          "Apache 웹 서버 로그를 검토하여 차단된 요청 외에 우회된 접근이 있는지 확인하십시오.",
+          "웹 애플리케이션의 입력 값 검증 및 취약점 패치 상태를 점검하십시오."
+        ],
+        "kill_chain_story": "공격자(185.220.101.45)는 2026-11-08 02:55부터 약 3분간 FortiGate 방화벽과 Apache 웹 서버를 대상으로 다수의 웹 공격을 수행했습니다. 초기에는 /products.php 등을 통한 SQL Injection과 Log4j JNDI 취약점 악용(T1190)을 시도했으며, FortiGate IPS 및 Apache에서 모두 차단(status_code: 403)되었습니다. 이어서 /cgi-bin/../../../../etc/passwd를 이용한 경로 탐색(T0833)과 XSS 공격을 시도했으나 역시 차단 처리되었습니다. 마지막으로 /wp-login.php를 대상으로 WordPress 로그인 무차별 대입(T1110)을 시도했으나 401 응답과 방화벽 드롭으로 실패했습니다. 본 타임라인은 FortiGate와 Apache 장비의 로그만 포함하고 있으며, 모든 공격 시도가 성공적으로 방어되었습니다.",
+        "kill_chain_stages": [
+          {
+            "phase": "INITIAL_ACCESS",
+            "vendor": "Apache",
+            "evidence": "GET /products.php?cat=1%20UNION%20SELECT%20username,password%20FROM%20users-- (status_code: 403)",
+            "assessment": "공격자가 데이터베이스 정보 탈취를 위해 SQL Injection을 시도했으나 웹 서버에서 차단됨."
+          },
+          {
+            "phase": "EXECUTION",
+            "vendor": "FortiGate",
+            "evidence": "Apache.Log4j.Error.Message.Remote.Code.Execution (action: dropped)",
+            "assessment": "Log4j 취약점을 악용한 원격 코드 실행(RCE) 시도가 FortiGate IPS에 의해 탐지 및 차단됨."
+          },
+          {
+            "phase": "DEFENSE_EVASION",
+            "vendor": "FortiGate",
+            "evidence": "XSS.Cross.Site.Scripting (action: dropped)",
+            "assessment": "크로스사이트 스크립팅 공격 시도가 방화벽에서 차단됨."
+          },
+          {
+            "phase": "DISCOVERY",
+            "vendor": "Apache",
+            "evidence": "GET /cgi-bin/../../../../etc/passwd (status_code: 403)",
+            "assessment": "시스템 중요 파일(/etc/passwd) 조회를 위한 경로 탐색 공격이 웹 서버에서 차단됨."
+          },
+          {
+            "phase": "CREDENTIAL_ACCESS",
+            "vendor": "Apache",
+            "evidence": "POST /wp-login.php with log=admin&pwd=P%40ssw0rd123 (status_code: 401)",
+            "assessment": "WordPress 관리자 계정을 대상으로 한 무차별 대입(Brute Force) 공격이 인증 실패 및 차단 처리됨."
+          }
+        ],
+        "infrastructure_guide": [
+          {
+            "area": "FIREWALL",
+            "priority": "HIGH",
+            "vulnerability": "외부 악성 IP로부터 반복적인 웹 공격 시도 인입",
+            "recommendation": "공격자 IP(185.220.101.45) 및 관련 악성 인프라 IP 대역에 대한 방화벽 접근 제어 정책(Deny)을 적용하십시오."
+          },
+          {
+            "area": "WEB_SERVER",
+            "priority": "HIGH",
+            "vulnerability": "웹 애플리케이션 입력 값 검증 미비로 인한 SQL Injection 및 경로 탐색 노출",
+            "recommendation": "Apache 웹 서버 및 연동된 웹 애플리케이션에서 Prepared Statement 사용을 의무화하고, URI 요청에 대한 엄격한 입력 값 필터링을 적용하십시오."
+          },
+          {
+            "area": "WEB_SERVER",
+            "priority": "HIGH",
+            "vulnerability": "Log4j 및 주요 오픈소스 프레임워크 취약점 잔존 가능성",
+            "recommendation": "사용 중인 모든 라이브러리 및 프레임워크(Log4j 등)의 버전을 확인하고 최신 보안 패치를 적용하십시오."
+          },
+          {
+            "area": "WEB_SERVER",
+            "priority": "MEDIUM",
+            "vulnerability": "WordPress 로그인 페이지(/wp-login.php) 대상 무차별 대입 공격에 취약",
+            "recommendation": "WP-Login 페이지에 CAPTCHA 도입, 로그인 시도 횟수 제한(Rate Limiting) 설정, 또는 관리자 페이지 접근 IP 제한을 설정하십시오."
+          }
+        ]
+      },
+      "model": "gemini-3.5-flash-lite",
+      "provider": "gemini",
+      "masked_item_count": 0,
+      "created_at": "2026-11-08T02:58:20+09:00",
+      "payload_hash": "4350757eb01fe31ff13b74ee294717901e00357944ee86e99c874c449974fb15",
+      "prompt_fingerprint": "e72fba594dbe",
+      "signature": {
+        "vendor": "FortiGate",
+        "source_ip": "185.220.101.45",
+        "action": "dropped",
+        "details.threat_name": "SQL.Injection",
+        "details.threat_category": "Web Application Attack",
+        "details.severity": "Critical",
+        "details.action_reason": "IPS Detection",
+        "details.app": "HTTPS",
+        "details.protocol": "TCP",
+        "details.dest_port": "443"
+      },
+      "context": {
+        "event_count": 41,
+        "vendors": [
+          "Apache",
+          "FortiGate"
+        ],
+        "window_minutes": 10,
+        "first_seen": "2026-11-08T02:55:48+09:00",
+        "last_seen": "2026-11-08T02:58:10+09:00"
+      }
     }
   }
 }

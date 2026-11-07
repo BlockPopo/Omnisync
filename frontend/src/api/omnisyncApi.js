@@ -60,7 +60,15 @@ export function fetchRuntimeSettings(signal) {
   return requestJson('/api/settings', { signal })
 }
 
-export function putRuntimeSettings({ alertThreshold, aiModel, aiProvider, ollamaModel }) {
+/** The Gemini key is write-only: it is sent only when newly typed (omitted = keep the stored key) or flagged for removal. */
+export function putRuntimeSettings({
+  alertThreshold,
+  aiModel,
+  aiProvider,
+  ollamaModel,
+  geminiApiKey = '',
+  clearGeminiApiKey = false,
+}) {
   return requestJson('/api/settings', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -69,6 +77,8 @@ export function putRuntimeSettings({ alertThreshold, aiModel, aiProvider, ollama
       ai_model: aiModel,
       ai_provider: aiProvider,
       ollama_model: ollamaModel,
+      gemini_api_key: geminiApiKey.trim() || undefined,
+      clear_gemini_api_key: clearGeminiApiKey,
     }),
   })
 }
