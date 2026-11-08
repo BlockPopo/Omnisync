@@ -13,7 +13,9 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -23,6 +25,7 @@ OLLAMA_BASE_URL_ENV = "OLLAMA_BASE_URL"
 OLLAMA_MODEL_ENV = "OLLAMA_MODEL"
 OLLAMA_DEFAULT_BASE_URL = "http://localhost:11434"
 DEFAULT_OLLAMA_MODEL = "llama3.1"
+ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
 
 TAGS_PATH = "/api/tags"
 PULL_PATH = "/api/pull"
@@ -62,8 +65,33 @@ class OllamaNotRunningError(OllamaAdminError):
         super().__init__(503, OLLAMA_NOT_RUNNING_MESSAGE)
 
 
+@lru_cache(maxsize=None)
+def warn_invalid_env_once(variable: str, fallback: str) -> None:
+    """The value itself is never logged: an endpoint may embed credentials."""
+    logger.warning("Ignoring invalid %s; falling back to %s", variable, fallback)
+
+
+@lru_cache(maxsize=16)
+def resolve_base_url(raw_url: str) -> str:
+    """A bare `host:port` gets `http://`; anything that is not an http(s) URL with a host falls back to the default."""
+    candidate = raw_url.strip()
+    if not candidate:
+        return OLLAMA_DEFAULT_BASE_URL
+    if "://" not in candidate:
+        candidate = f"http://{candidate}"
+    try:
+        parsed = urlsplit(candidate)
+        is_usable = parsed.scheme in ALLOWED_URL_SCHEMES and bool(parsed.hostname)
+    except ValueError:
+        is_usable = False
+    if not is_usable:
+        warn_invalid_env_once(OLLAMA_BASE_URL_ENV, OLLAMA_DEFAULT_BASE_URL)
+        return OLLAMA_DEFAULT_BASE_URL
+    return candidate.rstrip("/")
+
+
 def ollama_base_url() -> str:
-    return (os.getenv(OLLAMA_BASE_URL_ENV, "").strip() or OLLAMA_DEFAULT_BASE_URL).rstrip("/")
+    return resolve_base_url(os.getenv(OLLAMA_BASE_URL_ENV, ""))
 
 
 def is_valid_model_name(name: str) -> bool:
@@ -72,7 +100,12 @@ def is_valid_model_name(name: str) -> bool:
 
 def env_default_ollama_model() -> str:
     env_model = os.getenv(OLLAMA_MODEL_ENV, "").strip()
-    return env_model if is_valid_model_name(env_model) else DEFAULT_OLLAMA_MODEL
+    if not env_model:
+        return DEFAULT_OLLAMA_MODEL
+    if is_valid_model_name(env_model):
+        return env_model
+    warn_invalid_env_once(OLLAMA_MODEL_ENV, DEFAULT_OLLAMA_MODEL)
+    return DEFAULT_OLLAMA_MODEL
 
 
 def normalize_model_name(name: str) -> str:

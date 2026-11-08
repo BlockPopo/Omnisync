@@ -28,7 +28,7 @@ EMAIL_KIND = "USER_EMAIL"
 DOMAIN_KIND = "INTERNAL_DOMAIN"
 IP_KIND = "INTERNAL_IP"
 
-EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+EMAIL_PATTERN = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 IPV4_PATTERN = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d)")
 PLACEHOLDER_PATTERN = re.compile(rf"\[(?:{IP_KIND}|{EMAIL_KIND}|{DOMAIN_KIND})_\d+\]")
 
@@ -44,7 +44,9 @@ def compile_domain_pattern(domains: tuple[str, ...]) -> re.Pattern | None:
     if not domains:
         return None
     alternatives = "|".join(re.escape(domain) for domain in sorted(domains, key=len, reverse=True))
-    return re.compile(rf"(?<![\w-])(?:[A-Za-z0-9-]+\.)*(?:{alternatives})(?![\w-])", re.IGNORECASE)
+    # The second lookbehind stops a match from starting in the middle of a dotted run ("a.b.c.d..."), which would
+    # otherwise rescan the whole run from every label (quadratic time).
+    return re.compile(rf"(?<![\w-])(?<![\w-]\.)(?:[A-Za-z0-9-]+\.)*(?:{alternatives})(?![\w-])", re.IGNORECASE)
 
 
 def is_internal_ip(raw_ip: str) -> bool:

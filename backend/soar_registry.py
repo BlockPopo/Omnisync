@@ -69,48 +69,57 @@ class NotBlockedError(Exception):
 
 
 class SoarBlockRegistry:
+    """`_write_lock` serializes mutations including their file write; `_lock` only guards the in-memory state,
+    so readers (`snapshot` runs on every /api/logs poll) never wait for the disk."""
+
     def __init__(self, path: Path, capacity: int = MAX_BLOCKED_IPS, history_limit: int = MAX_RESPONSE_HISTORY):
         self._path = path
         self._capacity = capacity
         self._lock = threading.Lock()
+        self._write_lock = threading.Lock()
         self._blocked: OrderedDict[str, str] = OrderedDict()
         self._history: deque[ResponseRecord] = deque(maxlen=history_limit)
         self._load()
 
     def block(self, ip: str, peak_count: int | None = None, vendors: list[str] | None = None) -> dict:
         ip = canonical_ip(ip)
-        with self._lock:
-            if existing_response_id := self._blocked.get(ip):
-                raise AlreadyBlockedError(ip, existing_response_id)
+        with self._write_lock:
+            with self._lock:
+                if existing_response_id := self._blocked.get(ip):
+                    raise AlreadyBlockedError(ip, existing_response_id)
 
-            record = ResponseRecord(
-                response_id=f"SOAR-{uuid.uuid4().hex[:10].upper()}",
-                ip=ip,
-                playbook=BLOCK_PLAYBOOK,
-                policy=BLOCK_POLICY,
-                status="resolved",
-                resolved_at=datetime.now().astimezone().isoformat(timespec="seconds"),
-                peak_count=peak_count,
-                vendors=vendors or [],
-            )
-            self._remember_block(ip, record.response_id)
-            self._history.appendleft(record)
-            self._persist()
+                record = ResponseRecord(
+                    response_id=f"SOAR-{uuid.uuid4().hex[:10].upper()}",
+                    ip=ip,
+                    playbook=BLOCK_PLAYBOOK,
+                    policy=BLOCK_POLICY,
+                    status="resolved",
+                    resolved_at=datetime.now().astimezone().isoformat(timespec="seconds"),
+                    peak_count=peak_count,
+                    vendors=vendors or [],
+                )
+                self._remember_block(ip, record.response_id)
+                self._history.appendleft(record)
+                document = self._document()
+            self._persist(document)
         return record.model_dump()
 
     def unblock(self, ip: str) -> dict:
+        """Raises OSError (state rolled back) when the change cannot be saved."""
         ip = canonical_ip(ip)
-        with self._lock:
-            response_id = self._blocked.pop(ip, None)
-            if response_id is None:
-                raise NotBlockedError(ip)
-
-            updated = self._mark_unblocked(response_id, ip)
+        with self._write_lock:
+            with self._lock:
+                response_id = self._blocked.pop(ip, None)
+                if response_id is None:
+                    raise NotBlockedError(ip)
+                updated = self._mark_unblocked(response_id, ip)
+                document = self._document()
             try:
-                self._write_document()
+                write_document_atomic(self._path, document)
             except OSError:
-                self._remember_block(ip, response_id)
-                self._restore_resolved(response_id)
+                with self._lock:
+                    self._remember_block(ip, response_id)
+                    self._restore_resolved(response_id)
                 raise
         return updated
 
@@ -176,18 +185,15 @@ class SoarBlockRegistry:
                 self._history[index] = record.model_copy(update={"status": "resolved", "unblocked_at": None})
                 return
 
-    def _write_document(self) -> None:
-        write_document_atomic(
-            self._path,
-            {
-                "version": STORE_FORMAT_VERSION,
-                "blocked_ips": dict(self._blocked),
-                "history": [record.model_dump() for record in self._history],
-            },
-        )
+    def _document(self) -> dict:
+        return {
+            "version": STORE_FORMAT_VERSION,
+            "blocked_ips": dict(self._blocked),
+            "history": [record.model_dump() for record in self._history],
+        }
 
-    def _persist(self) -> None:
+    def _persist(self, document: dict) -> None:
         try:
-            self._write_document()
+            write_document_atomic(self._path, document)
         except OSError as error:
             logger.error("Could not persist SOAR blocks (kept in memory until restart): %s", error)

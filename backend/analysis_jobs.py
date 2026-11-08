@@ -66,6 +66,17 @@ class AnalysisJobTracker:
     def mark_failed(self, payload_hash: str, error_status: int, error_message: str) -> None:
         self._finish(payload_hash, status="failed", error_status=error_status, error_message=error_message)
 
+    def fail_if_pending(self, payload_hash: str, error_status: int, error_message: str) -> bool:
+        """Safety net for workers: closes a job that is still pending. Returns whether it had to."""
+        with self._lock:
+            job = self._jobs.get(payload_hash)
+            if job is None or job.status != "pending":
+                return False
+            self._jobs[payload_hash] = replace(
+                job, status="failed", finished_at=self._clock(), error_status=error_status, error_message=error_message
+            )
+            return True
+
     def get(self, payload_hash: str) -> AnalysisJob | None:
         with self._lock:
             self._expire_locked()

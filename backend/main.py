@@ -21,6 +21,7 @@ Endpoints:
 
 Environment (backend/.env is loaded automatically, see .env.example):
     OMNISYNC_ALLOWED_ORIGINS   comma-separated CORS origins (default: Vite dev server on :5173)
+    OMNISYNC_ALLOWED_HOSTS     comma-separated Host headers the API answers to (default: localhost,127.0.0.1)
     GEMINI_API_KEY             Google Gemini API key for /api/analyze-threat (cloud engine, masked data only); a key saved in Settings takes priority
     GEMINI_MODEL               initial Gemini model until one is saved from Settings (default: gemini-3.5-flash-lite)
     OLLAMA_BASE_URL            on-premise Ollama endpoint (default: http://localhost:11434)
@@ -37,6 +38,7 @@ import re
 import threading
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Hashable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -46,6 +48,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response
 from fastapi import Path as PathParam
 from fastapi import Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field, IPvAnyAddress, field_validator
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -56,7 +59,7 @@ try:
 except ImportError:
     pass
 
-from analysis_jobs import AnalysisJobTracker  # noqa: E402
+from analysis_jobs import MAX_PENDING_JOBS, AnalysisJobTracker  # noqa: E402
 from auto_response import decide_auto_block  # noqa: E402
 from llm_provider import BaseLLMProvider, create_llm_provider, local_llm_info  # noqa: E402
 from log_collector import DEFAULT_WINDOW_MINUTES, collect_correlated_events, include_trigger_event  # noqa: E402
@@ -93,6 +96,7 @@ TAIL_READ_CHUNK_BYTES = 64 * 1024
 MAX_TAIL_READ_BYTES = 8 * 1024 * 1024
 MAX_LINE_BYTES = 16 * 1024
 WARNED_LINE_MEMORY = 2048
+LOGGED_LINE_MAX_CHARS = 120
 APP_LOG_MAX_BYTES = 5 * 1024 * 1024
 APP_LOG_BACKUP_COUNT = 3
 NOT_AVAILABLE = "N/A"
@@ -102,6 +106,12 @@ FRONTEND_ORIGINS = [
     for origin in os.getenv("OMNISYNC_ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
     if origin.strip()
 ]
+DEFAULT_ALLOWED_HOSTS = "localhost,127.0.0.1"
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("OMNISYNC_ALLOWED_HOSTS", DEFAULT_ALLOWED_HOSTS).split(",")
+    if host.strip()
+] or DEFAULT_ALLOWED_HOSTS.split(",")
 BLOCKED_ACTIONS = frozenset({"blocked", "dropped", "quarantined"})
 TRAFFIC_TREND_SECONDS = 60
 logger = logging.getLogger("omnisync")
@@ -276,6 +286,13 @@ class BoundedKeySet:
 warned_lines = BoundedKeySet(WARNED_LINE_MEMORY)
 
 
+def loggable_line(line: str) -> str:
+    """Raw log lines may carry internal IPs, mail addresses and payloads: only a short head may reach the app log."""
+    if len(line) <= LOGGED_LINE_MAX_CHARS:
+        return line
+    return f"{line[:LOGGED_LINE_MAX_CHARS]}...(+{len(line) - LOGGED_LINE_MAX_CHARS} chars)"
+
+
 def warn_once(byte_offset: int, line: str, message: str, *args: object) -> None:
     """Log a per-line warning only once; the same tail is re-parsed on every poll."""
     if warned_lines.add((byte_offset, hash(line))):
@@ -412,9 +429,9 @@ class LogParser:
                 return {"Event_ID": generate_event_id(byte_offset, line), **parse_match(match)}
             except (ValueError, KeyError, TypeError, OverflowError, OSError) as error:
                 # OSError/OverflowError: Windows rejects pre-1970 or out-of-range dates in astimezone().
-                warn_once(byte_offset, line, "Offset %d: malformed field (%s) -> %r", byte_offset, error, line)
+                warn_once(byte_offset, line, "Offset %d: malformed field (%s) -> %r", byte_offset, error, loggable_line(line))
                 return None
-        warn_once(byte_offset, line, "Offset %d: unknown log format -> %r", byte_offset, line)
+        warn_once(byte_offset, line, "Offset %d: unknown log format -> %r", byte_offset, loggable_line(line))
         return None
 
     def _read_lines(self, max_lines: int) -> Iterator[tuple[int, str]]:
@@ -443,9 +460,42 @@ class LogParser:
                     events.append(event)
             except Exception:
                 if warned_lines.add((byte_offset, hash(line))):
-                    logger.exception("Offset %d: unexpected parser failure -> %r", byte_offset, line)
+                    logger.exception("Offset %d: unexpected parser failure -> %r", byte_offset, loggable_line(line))
         return events
 
+
+
+class RecentEventsCache:
+    """Parsing the recent-log window costs tens of milliseconds and every poll repeats it; reuse the result while the
+    file is unchanged (same modification time and size). Events are shared read-only between callers."""
+
+    def __init__(self, log_path: Path):
+        self._log_path = log_path
+        self._lock = threading.Lock()
+        self._signature: tuple[int, int] | None = None
+        self._events: list[dict] = []
+
+    def _current_signature(self) -> tuple[int, int] | None:
+        try:
+            stat = self._log_path.stat()
+        except OSError:
+            return None
+        return stat.st_mtime_ns, stat.st_size
+
+    def get(self) -> list[dict]:
+        signature = self._current_signature()
+        if signature is None:
+            return LogParser(self._log_path).parse_recent()
+        with self._lock:
+            if signature == self._signature:
+                return list(self._events)
+        events = LogParser(self._log_path).parse_recent()
+        with self._lock:
+            self._signature, self._events = signature, events
+        return list(events)
+
+
+recent_events = RecentEventsCache(RAW_LOG_PATH)
 
 
 def get_correlated_logs_by_ip(ip: str, window_minutes: int = DEFAULT_WINDOW_MINUTES) -> list[dict]:
@@ -454,7 +504,7 @@ def get_correlated_logs_by_ip(ip: str, window_minutes: int = DEFAULT_WINDOW_MINU
     Reads the same recent-log window as /api/logs. Never raises: an unreadable or empty log yields [].
     """
     try:
-        return collect_correlated_events(LogParser(RAW_LOG_PATH).parse_recent(), ip, window_minutes)
+        return collect_correlated_events(recent_events.get(), ip, window_minutes)
     except Exception:
         logger.exception("Correlated log collection failed for %s", ip)
         return []
@@ -586,9 +636,12 @@ configure_logging()
 soar_registry = SoarBlockRegistry(SOAR_STORE_PATH)
 runtime_config = RuntimeConfigStore(RUNTIME_CONFIG_PATH)
 analysis_jobs = AnalysisJobTracker()
+analysis_executor = ThreadPoolExecutor(max_workers=MAX_PENDING_JOBS, thread_name_prefix="omnisync-analysis")
 ollama_pulls = OllamaPullTracker()
 
 app = FastAPI(title="OmniSync API", version="0.3.0")
+# Rejects requests whose Host header is not the local API (DNS rebinding: a hostile site pointing its own name at 127.0.0.1).
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
@@ -599,7 +652,7 @@ app.add_middleware(
 
 @app.get("/api/logs")
 def get_normalized_logs() -> dict:
-    events = LogParser(RAW_LOG_PATH).parse_recent()
+    events = recent_events.get()
     blocked_ips = soar_registry.snapshot()
     alert_threshold = runtime_config.settings.alert_threshold
     try:
@@ -707,7 +760,8 @@ def run_analysis_job(
     auto_block: bool,
     timeline: list[dict],
 ) -> None:
-    """Slow Path worker (FastAPI BackgroundTasks). Everything is caught: a failed job must not hurt the server."""
+    """Slow Path worker (runs on `analysis_executor`). Whatever happens, the job leaves "pending" so that a polling
+    client always learns the outcome and the worker slot is released."""
     try:
         record = generate_briefing(log_event, payload_hash, provider, timeline)
         auto_response = fast_path_response
@@ -720,10 +774,12 @@ def run_analysis_job(
     except Exception:
         logger.exception("Background analysis %.12s failed unexpectedly", payload_hash)
         analysis_jobs.mark_failed(payload_hash, 500, UNEXPECTED_ANALYSIS_MESSAGE)
+    finally:
+        if analysis_jobs.fail_if_pending(payload_hash, 500, UNEXPECTED_ANALYSIS_MESSAGE):
+            logger.error("Background analysis %.12s ended without recording an outcome", payload_hash)
 
 
 def schedule_slow_path(
-    background_tasks: BackgroundTasks,
     log_event: dict[str, Any],
     payload_hash: str,
     provider: BaseLLMProvider,
@@ -736,15 +792,16 @@ def schedule_slow_path(
     if start_result == "full":
         raise BriefingError(429, QUEUE_FULL_MESSAGE)
     if start_result == "started":
-        background_tasks.add_task(
-            run_analysis_job,
-            log_event,
-            payload_hash,
-            provider,
-            fast_path_response,
-            auto_block,
-            timeline,
-        )
+        try:
+            # Submitted directly (not via BackgroundTasks, which only run after the response was fully sent): a client
+            # that disconnects mid-response can no longer leave a job pending that nobody is working on.
+            analysis_executor.submit(
+                run_analysis_job, log_event, payload_hash, provider, fast_path_response, auto_block, timeline
+            )
+        except RuntimeError as error:
+            logger.error("Could not queue analysis %.12s: %s", payload_hash, error)
+            analysis_jobs.fail_if_pending(payload_hash, 503, QUEUE_FULL_MESSAGE)
+            raise BriefingError(503, QUEUE_FULL_MESSAGE) from error
 
 
 def get_llm_provider() -> BaseLLMProvider:
@@ -758,7 +815,6 @@ def get_llm_provider() -> BaseLLMProvider:
 @app.post("/api/analyze-threat")
 def analyze_threat_event(
     request: ThreatAnalysisRequest,
-    background_tasks: BackgroundTasks,
     response: Response,
     provider: Annotated[BaseLLMProvider, Depends(get_llm_provider)],
 ) -> dict:
@@ -778,9 +834,7 @@ def analyze_threat_event(
 
         # Slow Path: answer "in progress" right away; the selected LLM engine runs after the response is sent.
         try:
-            schedule_slow_path(
-                background_tasks, request.log, payload_hash, provider, auto_response, request.auto_block, timeline
-            )
+            schedule_slow_path(request.log, payload_hash, provider, auto_response, request.auto_block, timeline)
         except BriefingError as error:
             if auto_response is None:
                 raise
@@ -802,11 +856,11 @@ def get_threat_analysis(payload_hash: Annotated[str, PathParam(pattern=r"^[0-9a-
     if job and job.status == "pending":
         response.status_code = 202
         return pending_analysis_body(payload_hash, None)
-    if job and job.status == "failed":
-        raise HTTPException(status_code=job.error_status or 500, detail=job.error_message or UNEXPECTED_ANALYSIS_MESSAGE)
 
     cached = find_cached_briefing(payload_hash)
     if cached is None:
+        if job and job.status == "failed":
+            raise HTTPException(status_code=job.error_status or 500, detail=job.error_message or UNEXPECTED_ANALYSIS_MESSAGE)
         raise HTTPException(status_code=404, detail="분석 결과를 찾을 수 없습니다. 다시 분석을 요청하세요.")
     just_generated = job is not None and job.status == "done"
     return completed_analysis_body(payload_hash, cached, not just_generated, job.response if job else None)

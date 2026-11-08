@@ -217,6 +217,7 @@ class FileBriefingCache:
         self._path = path
         self._max_size = max_size
         self._lock = threading.Lock()
+        self._write_lock = threading.Lock()
         self._entries: OrderedDict[str, CachedBriefing] | None = None
 
     def get(self, key: str) -> CachedBriefing | None:
@@ -224,13 +225,17 @@ class FileBriefingCache:
             return self._loaded_entries().get(key)
 
     def put(self, key: str, record: CachedBriefing) -> None:
-        with self._lock:
-            entries = self._loaded_entries()
-            entries[key] = record
-            entries.move_to_end(key)
-            while len(entries) > self._max_size:
-                entries.popitem(last=False)
-            self._persist(entries)
+        """`_lock` guards the in-memory entries only; the file write happens under `_write_lock` so lookups never
+        wait for the disk and snapshots reach the file in the order they were taken."""
+        with self._write_lock:
+            with self._lock:
+                entries = self._loaded_entries()
+                entries[key] = record
+                entries.move_to_end(key)
+                while len(entries) > self._max_size:
+                    entries.popitem(last=False)
+                document = self._document(entries)
+            self._persist(document)
 
     def _loaded_entries(self) -> OrderedDict[str, CachedBriefing]:
         if self._entries is None:
@@ -268,11 +273,14 @@ class FileBriefingCache:
         logger.info("Loaded %d cached briefing(s) from %s", len(entries), self._path.name)
         return entries
 
-    def _persist(self, entries: OrderedDict[str, CachedBriefing]) -> None:
-        document = {
+    @staticmethod
+    def _document(entries: OrderedDict[str, CachedBriefing]) -> dict:
+        return {
             "version": CACHE_FORMAT_VERSION,
             "entries": {key: record.model_dump() for key, record in entries.items()},
         }
+
+    def _persist(self, document: dict) -> None:
         try:
             write_document_atomic(self._path, document)
         except OSError as error:

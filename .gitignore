@@ -10,6 +10,7 @@ backend/logs/omnisync.log.*
 !backend/logs/real_incident_scenario.log
 .demo-logs/
 backend/*.json.tmp
+backend/*.json.*.tmp
 backend/*.corrupt-*.json
 backend/soar_blocks.json
 backend/runtime_config.json
@@ -19,3 +20,4 @@ backend/runtime_config.json
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+backend/ai_cache.json

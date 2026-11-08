@@ -9,16 +9,36 @@ async function readErrorDetail(response) {
   }
 }
 
-async function requestJson(path, options) {
-  const response = await fetch(`${API_BASE_URL}${path}`, options)
-  if (!response.ok) {
-    const detail = await readErrorDetail(response)
-    const error = new Error(detail ? `${detail} (HTTP ${response.status})` : `HTTP ${response.status}`)
-    error.status = response.status
-    error.detail = detail
-    throw error
+const REQUEST_TIMEOUT_MS = 30_000
+const TIMEOUT_ERROR_NAME = 'TimeoutError'
+export const REQUEST_TIMEOUT_MESSAGE = '서버 응답 시간이 초과되었습니다. 잠시 후 다시 시도하세요.'
+
+/** A hung connection must fail instead of freezing polling or a spinner forever; the caller's own abort still wins. */
+function withRequestTimeout(callerSignal) {
+  const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  return callerSignal ? AbortSignal.any([callerSignal, timeoutSignal]) : timeoutSignal
+}
+
+function toTimeoutError(error) {
+  return error?.name === TIMEOUT_ERROR_NAME
+    ? Object.assign(new Error(REQUEST_TIMEOUT_MESSAGE), { name: TIMEOUT_ERROR_NAME })
+    : error
+}
+
+async function requestJson(path, { signal, ...options } = {}) {
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, { ...options, signal: withRequestTimeout(signal) })
+    if (!response.ok) {
+      const detail = await readErrorDetail(response)
+      const error = new Error(detail ? `${detail} (HTTP ${response.status})` : `HTTP ${response.status}`)
+      error.status = response.status
+      error.detail = detail
+      throw error
+    }
+    return await response.json()
+  } catch (error) {
+    throw toTimeoutError(error)
   }
-  return response.json()
 }
 
 export function fetchLogs(signal) {

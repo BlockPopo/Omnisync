@@ -19,7 +19,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from json_store import quarantine, read_versioned_document, write_document_atomic
-from ollama_models import env_default_ollama_model, is_valid_model_name
+from ollama_models import env_default_ollama_model, is_valid_model_name, warn_invalid_env_once
 
 logger = logging.getLogger("omnisync.config")
 
@@ -58,7 +58,12 @@ KEY_HINT_VISIBLE_CHARACTERS = 4
 
 def env_default_ai_model() -> str:
     env_model = os.getenv("GEMINI_MODEL", "").strip()
-    return env_model if env_model in AI_MODEL_OPTIONS else DEFAULT_AI_MODEL
+    if not env_model:
+        return DEFAULT_AI_MODEL
+    if env_model in AI_MODEL_OPTIONS:
+        return env_model
+    warn_invalid_env_once("GEMINI_MODEL", DEFAULT_AI_MODEL)
+    return DEFAULT_AI_MODEL
 
 
 @dataclass(frozen=True)

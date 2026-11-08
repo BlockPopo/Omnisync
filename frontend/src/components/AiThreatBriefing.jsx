@@ -6,6 +6,7 @@ import BriefingReport from './ThreatBriefingReport.jsx'
 const INVALID_RESPONSE_MESSAGE = 'AI 분석 결과 형식이 올바르지 않습니다.'
 const STILL_PENDING_MESSAGE = 'AI 분석이 지연되고 있습니다. 잠시 후 다시 시도하세요.'
 const PENDING_STATUS = 'pending'
+const UNAVAILABLE_STATUS = 'analysis_unavailable'
 const POLL_INTERVAL_MS = 1500
 const POLL_TIMEOUT_MS = 120_000
 const MAX_CONSECUTIVE_NETWORK_FAILURES = 3
@@ -61,6 +62,8 @@ function useThreatBriefing(log, payload) {
       if (result?.status === PENDING_STATUS && result.payload_hash) {
         result = await waitForBriefing(result.payload_hash, controller.signal)
       }
+      if (controller.signal.aborted) return
+      if (result?.status === UNAVAILABLE_STATUS) throw new Error(result.message || INVALID_RESPONSE_MESSAGE)
       if (!isValidBriefing(result?.briefing)) throw new Error(INVALID_RESPONSE_MESSAGE)
       setState({
         status: 'success',
@@ -72,7 +75,8 @@ function useThreatBriefing(log, payload) {
         cached: Boolean(result.cached),
       })
     } catch (error) {
-      if (error.name !== 'AbortError') setState({ status: 'error', message: error.message })
+      if (controller.signal.aborted || error.name === 'AbortError') return
+      setState({ status: 'error', message: error.message })
     }
   }, [log, payload])
 
