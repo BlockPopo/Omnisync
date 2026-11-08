@@ -27,17 +27,20 @@ logger = logging.getLogger("omnisync.llm")
 
 GEMINI_TIMEOUT_SECONDS = 60
 GENERATION_TEMPERATURE = 0.2
+MALFORMED_ANSWER_ATTEMPTS = 2
+MALFORMED_ANSWER_STATUS = 502
 
 OLLAMA_GENERATE_PATH = "/api/generate"
 OLLAMA_CONNECT_TIMEOUT_SECONDS = 5.0
 OLLAMA_READ_TIMEOUT_SECONDS = 100.0
 # Small local models loop on a long timeline prompt: a larger context keeps the whole prompt, the repeat penalty
 # breaks sentence loops, and the output cap guarantees a bounded (and then rejected) answer instead of a timeout.
+# Measured with llama3.1 on 9 runs: penalty 1.0 -> 6 valid (JSON loops), 1.1 -> 9 valid, 1.2 -> 3 valid (empty fields).
 OLLAMA_GENERATION_OPTIONS = {
     "temperature": GENERATION_TEMPERATURE,
     "num_ctx": 8192,
     "num_predict": 2048,
-    "repeat_penalty": 1.2,
+    "repeat_penalty": 1.1,
     "repeat_last_n": 256,
 }
 
@@ -80,10 +83,21 @@ class BaseLLMProvider(ABC):
 
     def analyze(self, prompt: str) -> ProviderResult:
         masking = mask_sensitive_data(prompt) if self.masks_outbound_data else None
-        raw_answer = self._complete(masking.masked_text if masking else prompt)
-        if masking:
-            raw_answer = masking.unmask(raw_answer)
-        return ProviderResult(parse_briefing(raw_answer), masking.masked_item_count if masking else 0)
+        outbound_prompt = masking.masked_text if masking else prompt
+        masked_item_count = masking.masked_item_count if masking else 0
+
+        for attempt in range(1, MALFORMED_ANSWER_ATTEMPTS + 1):
+            raw_answer = self._complete(outbound_prompt)
+            if masking:
+                raw_answer = masking.unmask(raw_answer)
+            try:
+                return ProviderResult(parse_briefing(raw_answer), masked_item_count)
+            except BriefingError as error:
+                # Only a malformed answer is retried (small local models now and then return an empty action list).
+                if error.status_code != MALFORMED_ANSWER_STATUS or attempt == MALFORMED_ANSWER_ATTEMPTS:
+                    raise
+                logger.warning("%s returned a malformed answer (attempt %d/%d); retrying", self.provider_id, attempt, MALFORMED_ANSWER_ATTEMPTS)
+        raise AssertionError("unreachable")
 
 
 @lru_cache(maxsize=2)

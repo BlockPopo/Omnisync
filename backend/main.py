@@ -44,11 +44,14 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi import Path as PathParam
 from fastapi import Query
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, IPvAnyAddress, field_validator
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -106,6 +109,7 @@ FRONTEND_ORIGINS = [
     for origin in os.getenv("OMNISYNC_ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
     if origin.strip()
 ]
+SECRET_REQUEST_FIELDS = frozenset({"gemini_api_key"})
 DEFAULT_ALLOWED_HOSTS = "localhost,127.0.0.1"
 ALLOWED_HOSTS = [
     host.strip()
@@ -640,6 +644,20 @@ analysis_executor = ThreadPoolExecutor(max_workers=MAX_PENDING_JOBS, thread_name
 ollama_pulls = OllamaPullTracker()
 
 app = FastAPI(title="OmniSync API", version="0.3.0")
+
+
+@app.exception_handler(RequestValidationError)
+async def redact_secret_validation_errors(request: Request, error: RequestValidationError) -> JSONResponse:
+    """FastAPI echoes the rejected `input` in its 422 body; a mistyped API key must never be sent back."""
+    details = [
+        {key: value for key, value in detail.items() if key not in ("input", "ctx")}
+        if SECRET_REQUEST_FIELDS.intersection(str(part) for part in detail.get("loc", ()))
+        else detail
+        for detail in error.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(details)})
+
+
 # Rejects requests whose Host header is not the local API (DNS rebinding: a hostile site pointing its own name at 127.0.0.1).
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 app.add_middleware(
