@@ -59,6 +59,12 @@ function SettingsLoadError({ message, onRetry }) {
   )
 }
 
+function describeSavedEngine(saved) {
+  if (saved.aiProvider === 'ollama') return `로컬 Ollama ${saved.ollamaModel}`
+  if (saved.aiProvider === 'hybrid') return `하이브리드 Gemini ${saved.aiModel} (마스킹) + Ollama ${saved.ollamaModel}`
+  return `Gemini ${saved.aiModel} (마스킹)`
+}
+
 function Settings() {
   usePageTitle('Settings')
   const { metrics, notify } = useSocData()
@@ -66,7 +72,7 @@ function Settings() {
 
   const announceSaved = useCallback(
     (saved, { apiKeyChanged = false } = {}) => {
-      const engine = saved.aiProvider === 'ollama' ? `로컬 Ollama ${saved.ollamaModel}` : `Gemini ${saved.aiModel} (마스킹)`
+      const engine = describeSavedEngine(saved)
       const keyNote = apiKeyChanged ? ' · API 키 갱신됨' : ''
       notify({ variant: 'settingsSaved', summary: `임계치 ${saved.alertThreshold}회 · AI 엔진 ${engine}${keyNote}` })
     },

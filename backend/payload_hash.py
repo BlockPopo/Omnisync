@@ -108,6 +108,14 @@ def generate_analysis_key(payload_hash: str, timeline: list[dict]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def scope_key_to_engine(analysis_key: str, engine_scope: str | None) -> str:
+    """Keeps results of a composite engine (e.g. "hybrid") apart from stand-alone engine results in the cache and
+    job tracker. No scope returns the key unchanged, so existing engines keep their exact keys (and cache entries)."""
+    if engine_scope is None:
+        return analysis_key
+    return hashlib.sha256(f"{analysis_key}:engine={engine_scope}".encode("utf-8")).hexdigest()
+
+
 def extract_suspicious_payload(log_event: Any) -> str:
     details = _details_of(log_event)
     vendor = log_event.get("Vendor") if isinstance(log_event, dict) else None

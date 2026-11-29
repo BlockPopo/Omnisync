@@ -428,8 +428,8 @@ def generate_briefing(
     analysis = provider.analyze(prompt)
     record = CachedBriefing(
         briefing=analysis.briefing,
-        model=provider.model_label,
-        provider=provider.provider_id,
+        model=analysis.model_label or provider.model_label,
+        provider=analysis.provider_id or provider.provider_id,
         masked_item_count=analysis.masked_item_count,
         created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
         payload_hash=payload_hash,
@@ -440,7 +440,7 @@ def generate_briefing(
     briefing_cache.put(payload_hash, record)
     logger.info(
         "Threat briefing generated with %s (risk=%s, timeline=%d event(s), masked=%d, key=%.12s)",
-        provider.model_label,
+        record.model,
         analysis.briefing.risk_level,
         len(correlated_events),
         analysis.masked_item_count,

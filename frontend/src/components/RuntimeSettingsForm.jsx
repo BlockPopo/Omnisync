@@ -66,7 +66,9 @@ function ThresholdSelector({ options, value, appliedValue, onChange, disabled })
 const PROVIDER_TRAITS = {
   gemini: { badge: '민감 정보 마스킹 후 전송', badgeTone: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30' },
   ollama: { badge: '외부 전송 없음', badgeTone: 'bg-cyan-500/10 text-cyan-300 ring-cyan-500/30' },
+  hybrid: { badge: '마스킹 추론 + 로컬 융합 · 원본 외부 전송 없음', badgeTone: 'bg-violet-500/10 text-violet-300 ring-violet-500/30' },
 }
+const LOCAL_ENGINE_IDS = ['ollama', 'hybrid']
 const FALLBACK_PROVIDER_TRAITS = { badge: null, badgeTone: '' }
 
 function ProviderSelector({ options, localLlm, value, appliedValue, onChange, disabled }) {
@@ -78,7 +80,7 @@ function ProviderSelector({ options, localLlm, value, appliedValue, onChange, di
         return (
           <label
             key={provider.id}
-            className={`${RADIO_CARD_BASE} flex items-start gap-3 px-4 py-3 ${isSelected ? RADIO_CARD_SELECTED : RADIO_CARD_IDLE}`}
+            className={`${RADIO_CARD_BASE} flex items-start gap-3 px-4 py-3 lg:last:odd:col-span-2 ${isSelected ? RADIO_CARD_SELECTED : RADIO_CARD_IDLE}`}
           >
             <input
               type="radio"
@@ -108,7 +110,7 @@ function ProviderSelector({ options, localLlm, value, appliedValue, onChange, di
                 </span>
               )}
               <span className="block text-xs leading-relaxed text-slate-500">{provider.description}</span>
-              {provider.id === 'ollama' && localLlm && (
+              {LOCAL_ENGINE_IDS.includes(provider.id) && localLlm && (
                 <span className="block break-all font-mono text-[11px] text-slate-400">
                   {localLlm.base_url}
                 </span>
@@ -207,10 +209,11 @@ function SaveBar({ isDirty, canSave, isSaving, saveError, updatedAt, onReset }) 
 
 function RuntimeSettingsForm({ settings }) {
   const { remote, draft, saveState, isDirty, updateDraft, resetDraft, save } = settings
-  const isGeminiEngine = draft.aiProvider === 'gemini'
-  const isOllamaEngine = draft.aiProvider === 'ollama'
-  const ollama = useOllamaModel({ model: draft.ollamaModel, enabled: isOllamaEngine })
-  const canSave = (!isOllamaEngine || ollama.isValid) && isValidGeminiApiKey(draft.geminiApiKey)
+  const isHybridEngine = draft.aiProvider === 'hybrid'
+  const usesGemini = draft.aiProvider === 'gemini' || isHybridEngine
+  const usesOllama = draft.aiProvider === 'ollama' || isHybridEngine
+  const ollama = useOllamaModel({ model: draft.ollamaModel, enabled: usesOllama })
+  const canSave = (!usesOllama || ollama.isValid) && isValidGeminiApiKey(draft.geminiApiKey)
   const handleSubmit = (event) => {
     event.preventDefault()
     save()
@@ -232,7 +235,7 @@ function RuntimeSettingsForm({ settings }) {
       </SettingField>
       <SettingField
         title="AI 분석 엔진 (AI Engine)"
-        description="위협 분석을 수행할 엔진입니다. 클라우드 엔진은 사설 IP·이메일·사내 도메인을 가명 토큰으로 바꾼 데이터만 외부로 보내고, 로컬 엔진은 폐쇄망 안에서 원본 그대로 처리합니다. 저장 후 다음 분석부터 적용됩니다."
+        description="위협 분석을 수행할 엔진입니다. 클라우드 엔진은 사설 IP·이메일·사내 도메인을 가명 토큰으로 바꾼 데이터만 외부로 보내고, 로컬 엔진은 폐쇄망 안에서 원본 그대로 처리합니다. 하이브리드는 마스킹한 데이터로 Gemini가 초안을 만들고 원본과 초안을 로컬 Ollama가 융합하며, 두 엔진을 차례로 호출하므로 시간이 더 걸립니다. 저장 후 다음 분석부터 적용됩니다."
       >
         <ProviderSelector
           options={remote.options.providers}
@@ -243,10 +246,12 @@ function RuntimeSettingsForm({ settings }) {
           disabled={saveState.isSaving}
         />
       </SettingField>
-      {isGeminiEngine && (
+      {usesGemini && (
         <SettingField
           title="Gemini API Key"
-          description="클라우드 엔진이 사용할 Google Gemini API 키입니다. 여기서 저장한 키는 backend/.env의 GEMINI_API_KEY보다 우선하며, 서버를 재시작하지 않고 다음 분석부터 적용됩니다."
+          description={`클라우드 엔진이 사용할 Google Gemini API 키입니다. 여기서 저장한 키는 backend/.env의 GEMINI_API_KEY보다 우선하며, 서버를 재시작하지 않고 다음 분석부터 적용됩니다.${
+            isHybridEngine ? ' 하이브리드에서 키가 없거나 Gemini 호출이 실패하면 Ollama 단독 분석으로 자동 전환됩니다.' : ''
+          }`}
         >
           <GeminiApiKeyPanel
             value={draft.geminiApiKey ?? ''}
@@ -257,7 +262,7 @@ function RuntimeSettingsForm({ settings }) {
           />
         </SettingField>
       )}
-      {isOllamaEngine && (
+      {usesOllama && (
         <SettingField
           title="로컬 모델 (Ollama Model)"
           description="로컬 엔진이 사용할 Ollama 모델 이름입니다. 로컬에 없는 모델이면 아래에서 바로 내려받을 수 있습니다. 저장 후 다음 분석부터 적용됩니다."
@@ -273,7 +278,7 @@ function RuntimeSettingsForm({ settings }) {
       <SettingField
         title="AI 분석 모델 (AI Model)"
         description={
-          isGeminiEngine
+          usesGemini
             ? '새로 분석하는 위협 로그에 사용할 Gemini 모델입니다. 이미 분석해 캐시에 저장된 공격은 모델을 바꿔도 저장된 결과가 그대로 나오고, 카드에는 생성한 모델이 표시됩니다.'
             : 'Gemini 모델은 클라우드 엔진을 선택했을 때만 사용합니다. 로컬 엔진의 모델은 위의 "로컬 모델" 항목에서 지정합니다.'
         }
@@ -283,7 +288,7 @@ function RuntimeSettingsForm({ settings }) {
           value={draft.aiModel}
           appliedValue={remote.saved.aiModel}
           onChange={(aiModel) => updateDraft({ aiModel })}
-          disabled={saveState.isSaving || !isGeminiEngine}
+          disabled={saveState.isSaving || !usesGemini}
         />
       </SettingField>
       <SaveBar

@@ -47,6 +47,10 @@ AI_PROVIDER_OPTIONS = {
         "label": "Local: Ollama (Closed Network)",
         "description": "사내에 구축한 Ollama 로컬 LLM. 로그가 외부로 나가지 않으므로 마스킹 없이 원본을 분석합니다. Ollama가 실행 중이어야 합니다.",
     },
+    "hybrid": {
+        "label": "Hybrid: Gemini (Masked) + Ollama (Local Synthesis)",
+        "description": "1차로 마스킹한 데이터를 Gemini가 분석해 초안을 만들고, 2차로 원본 로그와 초안을 사내 Ollama가 융합해 최종 결과를 완성합니다. 원본은 외부로 나가지 않으며, Gemini를 쓸 수 없으면 Ollama 단독 분석으로 자동 전환합니다. 두 엔진을 차례로 호출하므로 시간이 더 걸립니다.",
+    },
 }
 DEFAULT_AI_PROVIDER = "gemini"
 

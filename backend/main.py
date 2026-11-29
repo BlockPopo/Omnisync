@@ -75,7 +75,7 @@ from ollama_models import (  # noqa: E402
     ollama_base_url,
     run_pull,
 )
-from payload_hash import generate_analysis_key, generate_payload_hash  # noqa: E402
+from payload_hash import generate_analysis_key, generate_payload_hash, scope_key_to_engine  # noqa: E402
 from runtime_config import RUNTIME_CONFIG_PATH, RuntimeConfigStore, RuntimeSettingsUpdate  # noqa: E402
 from soar_registry import (  # noqa: E402
     BLOCK_POLICY,
@@ -763,8 +763,10 @@ def completed_analysis_body(
     return body
 
 
-def pending_analysis_body(payload_hash: str, auto_response: dict | None) -> dict:
+def pending_analysis_body(payload_hash: str, auto_response: dict | None, max_wait_seconds: float | None = None) -> dict:
     body = {"status": "pending", "payload_hash": payload_hash, "message": PENDING_MESSAGE}
+    if max_wait_seconds is not None:
+        body["max_wait_seconds"] = max_wait_seconds  # slow engines tell the client how long polling may take
     if auto_response:
         body["response"] = auto_response
     return body
@@ -806,7 +808,7 @@ def schedule_slow_path(
     timeline: list[dict],
 ) -> None:
     provider.ensure_ready()
-    start_result = analysis_jobs.try_start(payload_hash)
+    start_result = analysis_jobs.try_start(payload_hash, provider.max_analysis_seconds)
     if start_result == "full":
         raise BriefingError(429, QUEUE_FULL_MESSAGE)
     if start_result == "started":
@@ -840,8 +842,12 @@ def analyze_threat_event(
         # The analysis key covers the trigger's payload *and* the attacker's multi-vendor timeline: a new stage of
         # the same attack is a cache miss, while a replay of the same incident is a hit.
         timeline = collect_analysis_timeline(request.log)
-        payload_hash = generate_analysis_key(generate_payload_hash(request.log), timeline)
+        payload_hash = scope_key_to_engine(
+            generate_analysis_key(generate_payload_hash(request.log), timeline), provider.cache_scope
+        )
         cached = find_cached_briefing(payload_hash)
+        if cached and not provider.accepts_cached(cached.provider):
+            cached = None
 
         # Fast Path: a cache hit or an obvious target is acted on synchronously, before any AI call.
         auto_response = None
@@ -858,7 +864,7 @@ def analyze_threat_event(
                 raise
             return {"status": "analysis_unavailable", "payload_hash": payload_hash, "message": error.message, "response": auto_response}
         response.status_code = 202
-        return pending_analysis_body(payload_hash, auto_response)
+        return pending_analysis_body(payload_hash, auto_response, provider.max_analysis_seconds)
     except BriefingError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from error
     except HTTPException:

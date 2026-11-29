@@ -38,6 +38,10 @@ export const PRIORITY_LABELS = {
 const PRIORITY_RANKS = { HIGH: 0, MEDIUM: 1, LOW: 2 }
 const FALLBACK_PRIORITY_RANK = 3
 
+export const HYBRID_ENGINE_KIND = '하이브리드'
+export const HYBRID_ENGINE_NAME = 'Gemini 마스킹 추론 + Ollama 로컬 융합'
+export const HYBRID_FALLBACK_LABEL = '하이브리드 폴백 · Ollama 로컬 단독 (Gemini 사용 불가)'
+
 const ENGINE_PROFILES = {
   gemini: {
     kind: 'Cloud',
@@ -48,6 +52,19 @@ const ENGINE_PROFILES = {
   ollama: {
     kind: 'Local',
     name: 'Ollama',
+    safeguard: () => '폐쇄망 처리 · 외부 전송 없음',
+  },
+  hybrid: {
+    kind: HYBRID_ENGINE_KIND,
+    name: HYBRID_ENGINE_NAME,
+    safeguard: (maskedItemCount) =>
+      maskedItemCount > 0
+        ? `Gemini에는 민감 정보 ${maskedItemCount}건을 마스킹해 전송 · 원본은 로컬 Ollama에서만 처리`
+        : 'Gemini에는 마스킹한 데이터만 전송 · 원본은 로컬 Ollama에서만 처리',
+  },
+  hybrid_fallback: {
+    kind: '하이브리드(폴백)',
+    name: 'Ollama 로컬 단독 분석 (Gemini 사용 불가)',
     safeguard: () => '폐쇄망 처리 · 외부 전송 없음',
   },
 }

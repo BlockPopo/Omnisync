@@ -29,6 +29,7 @@ class AnalysisJob:
     error_status: int | None = None
     error_message: str | None = None
     response: dict | None = None
+    pending_timeout: float | None = None  # per-job override for slow engines (e.g. hybrid); None = tracker default
 
 
 class AnalysisJobTracker:
@@ -48,7 +49,7 @@ class AnalysisJobTracker:
         self._lock = threading.Lock()
         self._jobs: dict[str, AnalysisJob] = {}
 
-    def try_start(self, payload_hash: str) -> StartResult:
+    def try_start(self, payload_hash: str, pending_timeout: float | None = None) -> StartResult:
         with self._lock:
             self._expire_locked()
             existing = self._jobs.get(payload_hash)
@@ -57,7 +58,7 @@ class AnalysisJobTracker:
             if sum(job.status == "pending" for job in self._jobs.values()) >= self._max_pending:
                 return "full"
             self._jobs.pop(payload_hash, None)
-            self._jobs[payload_hash] = AnalysisJob(payload_hash, "pending", self._clock())
+            self._jobs[payload_hash] = AnalysisJob(payload_hash, "pending", self._clock(), pending_timeout=pending_timeout)
             return "started"
 
     def mark_done(self, payload_hash: str, response: dict | None = None) -> None:
@@ -92,7 +93,7 @@ class AnalysisJobTracker:
     def _expire_locked(self) -> None:
         now = self._clock()
         for payload_hash, job in list(self._jobs.items()):
-            if job.status == "pending" and now - job.started_at > self._pending_timeout:
+            if job.status == "pending" and now - job.started_at > (job.pending_timeout or self._pending_timeout):
                 self._jobs[payload_hash] = replace(
                     job, status="failed", finished_at=now, error_status=504, error_message=TIMEOUT_MESSAGE
                 )

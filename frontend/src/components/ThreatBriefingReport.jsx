@@ -2,6 +2,9 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import {
   FALLBACK_GUIDE_AREA,
   GUIDE_AREA_LABELS,
+  HYBRID_ENGINE_KIND,
+  HYBRID_ENGINE_NAME,
+  HYBRID_FALLBACK_LABEL,
   PHASE_LABELS,
   PRIORITY_LABELS,
   RISK_STYLES,
@@ -229,6 +232,19 @@ function InfrastructureGuide({ items }) {
 }
 
 function EngineBadge({ provider, maskedItemCount }) {
+  if (provider === 'hybrid') {
+    return (
+      <>
+        <Chip className="bg-violet-500/10 text-violet-300">
+          {HYBRID_ENGINE_KIND} · {HYBRID_ENGINE_NAME}
+        </Chip>
+        {maskedItemCount > 0 && (
+          <Chip className="bg-emerald-500/10 text-emerald-300">민감 정보 {maskedItemCount}건 마스킹 후 Gemini 전송</Chip>
+        )}
+      </>
+    )
+  }
+  if (provider === 'hybrid_fallback') return <Chip className="bg-amber-500/10 text-amber-300">{HYBRID_FALLBACK_LABEL}</Chip>
   if (provider === 'ollama') return <Chip className="bg-cyan-500/10 text-cyan-300">로컬 LLM · 외부 전송 없음</Chip>
   if (provider === 'gemini') {
     const maskedLabel = maskedItemCount > 0 ? `민감 정보 ${maskedItemCount}건 마스킹` : '마스킹 적용'

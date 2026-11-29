@@ -9,6 +9,7 @@ const PENDING_STATUS = 'pending'
 const UNAVAILABLE_STATUS = 'analysis_unavailable'
 const POLL_INTERVAL_MS = 1500
 const POLL_TIMEOUT_MS = 120_000
+const POLL_DEADLINE_GRACE_MS = 15_000
 const MAX_CONSECUTIVE_NETWORK_FAILURES = 3
 
 function abortableDelay(ms, signal) {
@@ -26,9 +27,15 @@ function abortableDelay(ms, signal) {
   })
 }
 
-/** Slow Path: the server answered "in progress"; poll until the background Gemini analysis finishes. */
-async function waitForBriefing(payloadHash, signal) {
-  const deadline = Date.now() + POLL_TIMEOUT_MS
+/** A slow engine (hybrid: two serial LLM calls) announces its own upper bound as `max_wait_seconds`; wait a bit past it
+ * so the server's own timeout error arrives before the client gives up. Never below the default. */
+function pollTimeoutMs(maxWaitSeconds) {
+  return Number.isFinite(maxWaitSeconds) ? Math.max(POLL_TIMEOUT_MS, maxWaitSeconds * 1000 + POLL_DEADLINE_GRACE_MS) : POLL_TIMEOUT_MS
+}
+
+/** Slow Path: the server answered "in progress"; poll until the background AI analysis finishes. */
+async function waitForBriefing(payloadHash, signal, maxWaitSeconds) {
+  const deadline = Date.now() + pollTimeoutMs(maxWaitSeconds)
   let networkFailures = 0
 
   while (Date.now() < deadline) {
@@ -60,7 +67,7 @@ function useThreatBriefing(log, payload) {
     try {
       let result = await postThreatAnalysis({ log, payload }, controller.signal)
       if (result?.status === PENDING_STATUS && result.payload_hash) {
-        result = await waitForBriefing(result.payload_hash, controller.signal)
+        result = await waitForBriefing(result.payload_hash, controller.signal, result.max_wait_seconds)
       }
       if (controller.signal.aborted) return
       if (result?.status === UNAVAILABLE_STATUS) throw new Error(result.message || INVALID_RESPONSE_MESSAGE)
